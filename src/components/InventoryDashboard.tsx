@@ -20,6 +20,7 @@ import {
   authApi,
   InventoryItem,
   InventoryStatus,
+  LowStockItem,
   NewInventoryItem,
 } from '../auth/authApi';
 import { useAppTheme } from '../ThemeProvider';
@@ -30,6 +31,7 @@ import { LoadingAnimation } from './LoadingAnimation';
 type Props = {
   accessToken: string;
   currencyCode: CurrencyCode;
+  onLowStockChange: (items: LowStockItem[]) => void;
 };
 
 type ItemForm = {
@@ -76,7 +78,7 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   'out-of-stock': 'Out of stock',
 };
 
-export function InventoryDashboard({ accessToken, currencyCode }: Props) {
+export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange }: Props) {
   const { palette } = useAppTheme();
   const { width } = useWindowDimensions();
   const metricBasis = width >= 980 ? '22%' : width >= 600 ? '30%' : '47%';
@@ -110,6 +112,7 @@ export function InventoryDashboard({ accessToken, currencyCode }: Props) {
         if (!active) return;
         setItems(data.items);
         setSummary(data.summary);
+        onLowStockChange(data.items.filter((item) => item.status === 'low-stock'));
       })
       .catch((loadError: unknown) => {
         if (active) {
@@ -122,7 +125,7 @@ export function InventoryDashboard({ accessToken, currencyCode }: Props) {
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, onLowStockChange]);
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -137,6 +140,7 @@ export function InventoryDashboard({ accessToken, currencyCode }: Props) {
     const data = await authApi.inventory(accessToken);
     setItems(data.items);
     setSummary(data.summary);
+    onLowStockChange(data.items.filter((item) => item.status === 'low-stock'));
   }
 
   function openCreateItem() {
@@ -387,8 +391,8 @@ export function InventoryDashboard({ accessToken, currencyCode }: Props) {
                     <StatusBadge status={item.status} />
                   </View>
                   <View style={[styles.cell, styles.actionCell, { width: 216, flexGrow: 216 }]}>
-                    <SmallButton label="+ In" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
-                    <SmallButton label="− Out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
+                    <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
+                    <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
                     <SmallButton label="Edit" onPress={() => openEditItem(item)} />
                   </View>
                 </View>
@@ -628,16 +632,35 @@ function StatusBadge({ status }: { status: InventoryStatus }) {
   );
 }
 
-function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
+function SmallButton({
+  label,
+  onPress,
+  variant,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: 'in' | 'out';
+}) {
   const { palette } = useAppTheme();
   const styles = createStyles(palette);
+  const variantStyle = variant === 'in'
+    ? styles.smallButtonIn
+    : variant === 'out'
+      ? styles.smallButtonOut
+      : null;
+  const textStyle = variant === 'in'
+    ? styles.smallButtonTextIn
+    : variant === 'out'
+      ? styles.smallButtonTextOut
+      : null;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={variant === 'in' ? 'Add stock' : variant === 'out' ? 'Remove stock' : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.smallButton, pressed && styles.smallButtonPressed]}
+      style={({ pressed }) => [styles.smallButton, variantStyle, pressed && styles.smallButtonPressed]}
     >
-      <Text style={styles.smallButtonText}>{label}</Text>
+      <Text style={[styles.smallButtonText, textStyle]}>{label}</Text>
     </Pressable>
   );
 }
@@ -711,8 +734,8 @@ function createStyles(palette: ThemeColors) {
   page: { gap: 18 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   headingCopy: { flex: 1 },
-  title: { color: palette.ink, fontSize: 24, fontFamily: fontFamilies.bold },
-  subtitle: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
+  title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
+  subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metricCard: {
     flexGrow: 1,
@@ -724,77 +747,81 @@ function createStyles(palette: ThemeColors) {
     backgroundColor: palette.paper,
   },
   metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  metricLabel: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+  metricLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
   metricIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   metricIcon_dirty: { backgroundColor: palette.orangeSoft },
   metricIcon_yellow: { backgroundColor: palette.yellowSoft },
   metricIcon_orange: { backgroundColor: palette.orangeSoft },
   metricIcon_ink: { backgroundColor: palette.boneWhite },
-  metricValue: { color: palette.ink, fontSize: 23, fontFamily: fontFamilies.bold, marginTop: 14 },
-  metricDetail: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 3 },
-  cardTitle: { color: palette.ink, fontSize: 16, fontFamily: fontFamilies.semiBold },
-  cardHint: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 4 },
+  metricValue: { color: palette.ink, fontSize: 27, fontFamily: fontFamilies.bold, marginTop: 14 },
+  metricDetail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 3 },
+  cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+  cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
   inventoryCard: { backgroundColor: palette.paper, borderRadius: 16, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
   listHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 19 },
   filters: { gap: 10, paddingHorizontal: 19, paddingBottom: 15 },
-  search: { height: 42, borderRadius: 10, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 13, backgroundColor: palette.paper, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+  search: { height: 50, borderRadius: 10, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 15, backgroundColor: palette.paper, color: palette.ink, fontSize: 14, fontFamily: fontFamilies.regular },
   statusFilters: { gap: 7, alignItems: 'center' },
-  statusFilter: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 99, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  statusFilter: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 99, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
   statusFilterSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
-  statusFilterText: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+  statusFilterText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
   statusFilterTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
   loading: { minHeight: 170, justifyContent: 'center', alignItems: 'center', gap: 9 },
   loadingText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular },
   empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', padding: 24 },
   emptyIcon: { fontSize: 28, marginBottom: 8 },
-  emptyTitle: { color: palette.ink, fontSize: 15, fontFamily: fontFamilies.semiBold },
-  emptyHint: { maxWidth: 320, color: palette.muted, textAlign: 'center', fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.regular, marginTop: 5, marginBottom: 14 },
+  emptyTitle: { color: palette.ink, fontSize: 18, fontFamily: fontFamilies.semiBold },
+  emptyHint: { maxWidth: 320, color: palette.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 5, marginBottom: 14 },
   tableScrollContent: { flexGrow: 1 },
   table: { width: '100%', minWidth: 996, paddingHorizontal: 12 },
-  tableRow: { width: '100%', minHeight: 61, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.line },
-  tableHeader: { minHeight: 38, borderTopWidth: 0 },
-  cell: { minHeight: 58, justifyContent: 'center', paddingHorizontal: 7 },
-  tableHeaderText: { color: palette.muted, fontSize: 8, letterSpacing: 0.6, fontFamily: fontFamilies.semiBold },
-  cellText: { color: palette.ink, fontSize: 10, fontFamily: fontFamilies.regular },
+  tableRow: { width: '100%', minHeight: 68, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.line },
+  tableHeader: { minHeight: 44, borderTopWidth: 0 },
+  cell: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 8 },
+  tableHeaderText: { color: palette.muted, fontSize: 10, letterSpacing: 0.6, fontFamily: fontFamilies.semiBold },
+  cellText: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.regular },
   cellStrong: { color: palette.ink, fontFamily: fontFamilies.semiBold },
-  cellUnit: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular },
+  cellUnit: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular },
   itemCell: { paddingLeft: 2 },
-  itemName: { color: palette.ink, fontSize: 10, fontFamily: fontFamilies.semiBold },
-  itemSub: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular, marginTop: 4 },
+  itemName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
+  itemSub: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
   statusBadge: { alignSelf: 'flex-start', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 5 },
   statusIn: { backgroundColor: palette.statusInBackground },
   statusLow: { backgroundColor: palette.statusLowBackground },
   statusOut: { backgroundColor: palette.statusOutBackground },
-  statusText: { fontSize: 8, fontFamily: fontFamilies.semiBold },
+  statusText: { fontSize: 10, fontFamily: fontFamilies.semiBold },
   statusTextIn: { color: palette.statusInText },
   statusTextLow: { color: palette.statusLowText },
   statusTextOut: { color: palette.statusOutText },
   actionCell: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  smallButton: { minHeight: 31, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 9, borderRadius: 8, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  smallButton: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, borderRadius: 8, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  smallButtonIn: { borderColor: palette.statusInText, backgroundColor: palette.statusInBackground },
+  smallButtonOut: { borderColor: palette.statusOutText, backgroundColor: palette.statusOutBackground },
   smallButtonPressed: { backgroundColor: palette.surfaceSubtle },
-  smallButtonText: { color: palette.dirtyOrange, fontSize: 9, fontFamily: fontFamilies.semiBold },
-  primaryButton: { minHeight: 40, paddingHorizontal: 15, justifyContent: 'center', alignItems: 'center', borderRadius: 11, backgroundColor: palette.pumpkinOrange },
+  smallButtonText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
+  smallButtonTextIn: { color: palette.statusInText },
+  smallButtonTextOut: { color: palette.statusOutText },
+  primaryButton: { minHeight: 54, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center', borderRadius: 11, backgroundColor: palette.pumpkinOrange },
   primaryButtonPressed: { opacity: 0.86 },
-  primaryButtonText: { color: '#fff', fontSize: 10, fontFamily: fontFamilies.semiBold },
+  primaryButtonText: { color: '#fff', fontSize: 14, fontFamily: fontFamilies.semiBold },
   modalBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: palette.overlay, padding: 16 },
   modalScroll: { flexGrow: 1, justifyContent: 'center' },
   modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 22, borderRadius: 20, backgroundColor: palette.paper },
-  modalTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.bold },
-  modalSubtitle: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 18 },
+  modalTitle: { color: palette.ink, fontSize: 22, fontFamily: fontFamilies.bold },
+  modalSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 18 },
   modalField: { flex: 1, minWidth: 0, marginBottom: 12 },
-  modalFieldLabel: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-  modalInput: { minHeight: 43, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 11, color: palette.ink, backgroundColor: palette.paper, fontSize: 11, fontFamily: fontFamilies.regular },
-  unitSelector: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 11, backgroundColor: palette.paper },
-  unitSelectorText: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.regular },
+  modalFieldLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
+  modalInput: { minHeight: 50, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, color: palette.ink, backgroundColor: palette.paper, fontSize: 13, fontFamily: fontFamilies.regular },
+  unitSelector: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, backgroundColor: palette.paper },
+  unitSelectorText: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.regular },
   unitPlaceholder: { color: palette.muted },
   unitOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7, padding: 8, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.surfaceSubtle },
-  unitOption: { minWidth: 48, minHeight: 32, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderRadius: 8, backgroundColor: palette.paper },
+  unitOption: { minWidth: 52, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 11, borderRadius: 8, backgroundColor: palette.paper },
   unitOptionSelected: { backgroundColor: palette.accentSoft, borderWidth: 1, borderColor: palette.pumpkinOrange },
-  unitOptionText: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
+  unitOptionText: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
   unitOptionTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
   fieldPair: { flexDirection: 'row', gap: 10 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 8 },
-  feedback: { color: palette.dirtyOrange, fontSize: 10, fontFamily: fontFamilies.medium, marginBottom: 10 },
+  feedback: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.medium, marginBottom: 10 },
   feedbackDanger: { color: palette.danger },
   });
 }

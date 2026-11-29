@@ -8,18 +8,20 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { authApi, User } from '../auth/authApi';
+import { authApi, LowStockItem, User } from '../auth/authApi';
 import { useAppTheme } from '../ThemeProvider';
 import { fontFamilies, ThemeColors } from '../theme';
 import { LoadingAnimation } from './LoadingAnimation';
+import { LowStockNotification } from './LowStockNotification';
 
 type Props = {
   accessToken: string;
   role: User['role'];
   currentUserId: string;
+  lowStockItems: LowStockItem[];
 };
 
-export function UserManagement({ accessToken, role, currentUserId }: Props) {
+export function UserManagement({ accessToken, role, currentUserId, lowStockItems }: Props) {
   const { palette } = useAppTheme();
   const styles = createStyles(palette);
   const [users, setUsers] = useState<User[]>([]);
@@ -141,9 +143,12 @@ export function UserManagement({ accessToken, role, currentUserId }: Props) {
 
   return (
     <View style={styles.page}>
-      <View>
-        <Text style={styles.title}>User management</Text>
-        <Text style={styles.subtitle}>Manage who can access your café inventory.</Text>
+      <View style={styles.headingRow}>
+        <View style={styles.headingCopy}>
+          <Text style={styles.title}>User management</Text>
+          <Text style={styles.subtitle}>Manage who can access your café inventory.</Text>
+        </View>
+        <LowStockNotification items={lowStockItems} />
       </View>
 
       <View style={styles.card}>
@@ -382,49 +387,51 @@ function RowAction({
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
   page: { gap: 18 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headingCopy: { flex: 1 },
   loading: { minHeight: 140, justifyContent: 'center', alignItems: 'center' },
-  title: { color: palette.ink, fontSize: 24, fontFamily: fontFamilies.bold },
-  subtitle: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
+  title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
+  subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
   card: { padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  cardTitle: { color: palette.ink, fontSize: 16, fontFamily: fontFamilies.semiBold },
-  cardSubtitle: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 14 },
-  userRow: { minHeight: 63, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 11, paddingVertical: 9, borderTopWidth: 1, borderTopColor: palette.line },
-  avatar: { width: 35, height: 35, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
-  avatarText: { color: palette.dirtyOrange, fontSize: 13, fontFamily: fontFamilies.bold },
+  cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+  cardSubtitle: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 14 },
+  userRow: { minHeight: 72, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: palette.line },
+  avatar: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
+  avatarText: { color: palette.dirtyOrange, fontSize: 15, fontFamily: fontFamilies.bold },
   userDetails: { flex: 1 },
-  userName: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold },
-  userEmail: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular, marginTop: 3 },
+  userName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
+  userEmail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 3 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
-  rowAction: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 9, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  rowAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
   rowActionDestructive: { borderColor: palette.danger, backgroundColor: palette.paper },
   rowActionPressed: { opacity: 0.75 },
-  rowActionText: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.semiBold },
+  rowActionText: { color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
   rowActionDestructiveText: { color: palette.danger },
   disabledButton: { opacity: 0.45 },
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
   modalScroll: { flexGrow: 1, justifyContent: 'center' },
   modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
-  modalTitle: { color: palette.ink, fontSize: 17, fontFamily: fontFamilies.bold },
-  modalSubtitle: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 15 },
+  modalTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.bold },
+  modalSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 15 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 9, marginTop: 14 },
-  removeConfirmButton: { minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: palette.danger },
+  removeConfirmButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17, borderRadius: 10, backgroundColor: palette.danger },
   roleBadge: { backgroundColor: palette.yellowSoft, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6 },
   superadminBadge: { backgroundColor: palette.orangeSoft },
-  roleText: { color: palette.statusInText, fontSize: 8, letterSpacing: 0.4, fontFamily: fontFamilies.bold },
+  roleText: { color: palette.statusInText, fontSize: 10, letterSpacing: 0.4, fontFamily: fontFamilies.bold },
   superadminText: { color: palette.statusLowText },
-  emptyText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, paddingVertical: 14 },
+  emptyText: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, paddingVertical: 14 },
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   field: { flexGrow: 1, flexBasis: 230, marginBottom: 4 },
-  label: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-  input: { height: 43, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 11, color: palette.ink, backgroundColor: palette.paper, fontSize: 10, fontFamily: fontFamilies.regular },
-  submitButton: { minHeight: 43, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: palette.pumpkinOrange },
+  label: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
+  input: { height: 50, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, color: palette.ink, backgroundColor: palette.paper, fontSize: 12, fontFamily: fontFamilies.regular },
+  submitButton: { minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 19, borderRadius: 12, backgroundColor: palette.pumpkinOrange },
   submitPressed: { opacity: 0.86 },
-  submitText: { color: '#fff', fontSize: 10, fontFamily: fontFamilies.semiBold },
+  submitText: { color: '#fff', fontSize: 12, fontFamily: fontFamilies.semiBold },
   permissionNote: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 14, padding: 14, backgroundColor: palette.yellowSoft },
   permissionIcon: { width: 22, height: 22, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 8, backgroundColor: palette.burntYellow, color: '#211d1a', fontFamily: fontFamilies.bold },
-  permissionText: { flex: 1, color: palette.ink, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.medium },
-  feedback: { color: palette.dirtyOrange, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.medium, marginVertical: 6 },
+  permissionText: { flex: 1, color: palette.ink, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.medium },
+  feedback: { color: palette.dirtyOrange, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.medium, marginVertical: 6 },
   feedbackDanger: { color: palette.danger },
   });
 }

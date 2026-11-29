@@ -52,6 +52,9 @@ const activityLogSchema = new mongoose.Schema(
       type: Number,
       min: 0,
     },
+    expiresAt: {
+      type: Date,
+    },
     unit: {
       type: String,
       trim: true,
@@ -63,5 +66,6 @@ const activityLogSchema = new mongoose.Schema(
 
 activityLogSchema.index({ createdAt: -1 });
 activityLogSchema.index({ accountId: 1, createdAt: -1 });
+activityLogSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);

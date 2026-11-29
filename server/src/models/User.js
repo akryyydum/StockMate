@@ -51,6 +51,12 @@ const userSchema = new mongoose.Schema(
       max: 30 * 24 * 60,
       default: 120,
     },
+    activityRetention: {
+      type: String,
+      enum: ['week', 'month', 'never'],
+      default: 'week',
+      required: true,
+    },
   },
   { timestamps: true },
 );

@@ -136,6 +136,11 @@ const refreshSchema = z.object({
 const activityPageSchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
+const activityRetentionSchema = z.enum(['week', 'month', 'never']);
+const ACTIVITY_RETENTION_MS = {
+  week: 7 * 24 * 60 * 60 * 1000,
+  month: 30 * 24 * 60 * 60 * 1000,
+};
 const settingsSchema = z.object({
   currency: z.enum(['PHP', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'SGD']).optional(),
   sessionDurationMinutes: z.number()
@@ -144,6 +149,7 @@ const settingsSchema = z.object({
     .max(MAX_SESSION_DURATION_MINUTES)
     .nullable()
     .optional(),
+  activityRetention: activityRetentionSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0);
 
 function publicUser(user) {
@@ -177,13 +183,46 @@ function publicInventoryItem(item) {
   };
 }
 
-function recordActivity(actor, type, details = {}) {
+async function applyActivityRetention(accountId, retention, onlyMissing = false) {
+  const filter = { accountId };
+  if (onlyMissing) filter.expiresAt = { $exists: false };
+
+  if (retention === 'never') {
+    await ActivityLog.updateMany(filter, { $unset: { expiresAt: 1 } });
+    return;
+  }
+
+  await ActivityLog.updateMany(filter, [
+    { $set: { expiresAt: { $add: ['$createdAt', ACTIVITY_RETENTION_MS[retention]] } } },
+  ]);
+}
+
+async function purgeExpiredActivity(accountId) {
+  await ActivityLog.deleteMany({ accountId, expiresAt: { $lte: new Date() } });
+}
+
+async function getActivityFilter(accountId) {
+  const account = await User.findById(accountId).select('activityRetention');
+  const retention = account?.activityRetention ?? 'week';
+  await applyActivityRetention(accountId, retention, true);
+  if (retention !== 'never') await purgeExpiredActivity(accountId);
+  return retention === 'never'
+    ? { accountId }
+    : { accountId, expiresAt: { $gt: new Date() } };
+}
+
+async function recordActivity(actor, type, details = {}) {
+  const account = await User.findById(actor.accountId).select('activityRetention');
+  const retention = account?.activityRetention ?? 'week';
   return ActivityLog.create({
     accountId: actor.accountId,
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.role,
     type,
+    ...(retention === 'never'
+      ? {}
+      : { expiresAt: new Date(Date.now() + ACTIVITY_RETENTION_MS[retention]) }),
     ...details,
   });
 }
@@ -593,6 +632,7 @@ app.get(
       sessionDurationMinutes: account.sessionDurationMinutes === undefined
         ? DEFAULT_SESSION_DURATION_MINUTES
         : account.sessionDurationMinutes,
+      activityRetention: account.activityRetention ?? 'week',
     });
   },
 );
@@ -621,12 +661,22 @@ app.patch(
     if (input.sessionDurationMinutes !== undefined) {
       account.sessionDurationMinutes = input.sessionDurationMinutes;
     }
+    if (input.activityRetention !== undefined) {
+      account.activityRetention = input.activityRetention;
+    }
     await account.save();
+    if (input.activityRetention !== undefined) {
+      await applyActivityRetention(account._id, input.activityRetention);
+      if (input.activityRetention !== 'never') {
+        await purgeExpiredActivity(account._id);
+      }
+    }
     res.json({
       currency: account.currency,
       sessionDurationMinutes: account.sessionDurationMinutes === undefined
         ? DEFAULT_SESSION_DURATION_MINUTES
         : account.sessionDurationMinutes,
+      activityRetention: account.activityRetention ?? 'week',
     });
   },
 );
@@ -772,7 +822,7 @@ app.get(
     const input = validate(activityPageSchema, req.query, res);
     if (!input) return;
 
-    const filter = { accountId: req.authUser.accountId };
+    const filter = await getActivityFilter(req.authUser.accountId);
     const pageSize = 10;
     const [activities, total] = await Promise.all([
       ActivityLog.find(filter)
@@ -810,17 +860,20 @@ app.get(
   requireUpdatedCredentials,
   async (req, res) => {
     const now = new Date();
+    const activityFilter = await getActivityFilter(req.authUser.accountId);
     const today = new Date(now);
     today.setUTCHours(0, 0, 0, 0);
     const weekStart = new Date(today);
     weekStart.setUTCDate(weekStart.getUTCDate() - 6);
     const [items, movements, activities, activityTotal, activeUsers, newItemsThisWeek] = await Promise.all([
-      InventoryItem.find({ accountId: req.authUser.accountId }).select('quantity minimumStock unitCost createdAt'),
+      InventoryItem.find({ accountId: req.authUser.accountId }).select(
+        'name unit quantity minimumStock unitCost createdAt',
+      ),
       StockMovement.find({ accountId: req.authUser.accountId, createdAt: { $gte: weekStart } }).select('type createdAt'),
-      ActivityLog.find({ accountId: req.authUser.accountId }).sort({ createdAt: -1, _id: -1 }).limit(2).select(
+      ActivityLog.find(activityFilter).sort({ createdAt: -1, _id: -1 }).limit(2).select(
         'actorName actorRole type itemName targetName quantity unit createdAt',
       ),
-      ActivityLog.countDocuments({ accountId: req.authUser.accountId }),
+      ActivityLog.countDocuments(activityFilter),
       User.countDocuments({ accountId: req.authUser.accountId }),
       InventoryItem.countDocuments({ accountId: req.authUser.accountId, createdAt: { $gte: weekStart } }),
     ]);
@@ -864,6 +917,15 @@ app.get(
 
     res.json({
       summary,
+      lowStockItems: items
+        .filter((item) => inventoryStatus(item) === 'low-stock')
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          quantity: item.quantity,
+          minimumStock: item.minimumStock,
+          unit: item.unit,
+        })),
       activities: activities.map((activity) => ({
         id: activity.id,
         actorName: activity.actorName,

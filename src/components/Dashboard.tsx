@@ -11,9 +11,7 @@ import LogIn from 'lucide-react-native/icons/log-in';
 import PackagePlus from 'lucide-react-native/icons/package-plus';
 import Pencil from 'lucide-react-native/icons/pencil';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
-import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import UserPlus from 'lucide-react-native/icons/user-plus';
-import UsersRound from 'lucide-react-native/icons/users-round';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import List from 'lucide-react-native/icons/list';
@@ -27,18 +25,26 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { authApi, ActivityPage, DashboardActivity, DashboardOverview } from '../auth/authApi';
+import {
+  authApi,
+  ActivityPage,
+  DashboardActivity,
+  DashboardOverview,
+  LowStockItem,
+} from '../auth/authApi';
 import { useAppTheme } from '../ThemeProvider';
 import { fontFamilies, ThemeColors } from '../theme';
 import { createCurrencyFormatter, type CurrencyCode } from '../utils/currency';
 import { LoadingAnimation } from './LoadingAnimation';
+import { LowStockNotification } from './LowStockNotification';
 
 type Props = {
   accessToken: string;
   currencyCode: CurrencyCode;
+  onLowStockChange: (items: LowStockItem[]) => void;
 };
 
-export function Dashboard({ accessToken, currencyCode }: Props) {
+export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props) {
   const { palette } = useAppTheme();
   const { width } = useWindowDimensions();
   const isNarrow = width < 600;
@@ -56,13 +62,17 @@ export function Dashboard({ accessToken, currencyCode }: Props) {
   const loadDashboard = useCallback(async () => {
     setError(null);
     try {
-      setData(await authApi.dashboard(accessToken));
+      const dashboard = await authApi.dashboard(accessToken);
+      const lowStockItems = dashboard.lowStockItems
+        ?? (await authApi.inventory(accessToken)).items.filter((item) => item.status === 'low-stock');
+      setData(dashboard);
+      onLowStockChange(lowStockItems);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, onLowStockChange]);
 
   const loadActivities = useCallback(async (page: number) => {
     setActivityPageLoading(true);
@@ -104,21 +114,24 @@ export function Dashboard({ accessToken, currencyCode }: Props) {
           <Text style={styles.title}>Dashboard</Text>
           <Text style={styles.subtitle}>Your café inventory and team activity at a glance.</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          disabled={loading}
-          onPress={() => void loadDashboard()}
-          style={({ pressed }) => [styles.refreshButton, pressed && styles.pressed]}
-        >
-          {loading
-            ? <LoadingAnimation size={18} />
-            : (
-              <View style={styles.refreshContent}>
-                <RefreshCw size={13} color={palette.dirtyOrange} strokeWidth={1.9} />
-                <Text style={styles.refreshText}>Refresh</Text>
-              </View>
-            )}
-        </Pressable>
+        <View style={styles.headingActions}>
+          <LowStockNotification items={data?.lowStockItems ?? []} />
+          <Pressable
+            accessibilityRole="button"
+            disabled={loading}
+            onPress={() => void loadDashboard()}
+            style={({ pressed }) => [styles.refreshButton, pressed && styles.pressed]}
+          >
+            {loading
+              ? <LoadingAnimation size={18} />
+              : (
+                <View style={styles.refreshContent}>
+                  <RefreshCw size={13} color={palette.dirtyOrange} strokeWidth={1.9} />
+                  <Text style={styles.refreshText}>Refresh</Text>
+                </View>
+              )}
+          </Pressable>
+        </View>
       </View>
 
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -133,10 +146,8 @@ export function Dashboard({ accessToken, currencyCode }: Props) {
           <View style={styles.metrics}>
             <Metric basis={metricBasis} label="Stock value" value={currency.format(summary.stockValue)} hint="Current value at cost" accent="orange" icon={CircleDollarSign} />
             <Metric basis={metricBasis} label="Total items" value={String(summary.totalItems)} hint={`${summary.newItemsThisWeek} added this week`} accent="yellow" icon={Boxes} />
-            <Metric basis={metricBasis} label="Low stock" value={String(summary.lowStockItems)} hint={`${summary.outOfStockItems} currently out of stock`} accent="warning" icon={TriangleAlert} />
             <Metric basis={metricBasis} label="Stock movements today" value={String(summary.movementsToday)} hint={`${summary.stockInsToday} in · ${summary.stockOutsToday} out`} accent="neutral" icon={ArrowLeftRight} />
             <Metric basis={metricBasis} label="In stock" value={String(summary.inStockItems)} hint={`${total ? Math.round((summary.inStockItems / total) * 100) : 0}% of tracked items`} accent="yellow" icon={BadgeCheck} />
-            <Metric basis={metricBasis} label="Team accounts" value={String(summary.activeUsers)} hint="Accounts with inventory access" accent="neutral" icon={UsersRound} />
           </View>
 
           <View style={styles.movementCard}>
@@ -500,80 +511,81 @@ function createStyles(palette: ThemeColors) {
     page: { gap: 18 },
     headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     headingCopy: { flex: 1 },
-    title: { color: palette.ink, fontSize: 24, fontFamily: fontFamilies.bold },
-    subtitle: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-    refreshButton: { minHeight: 38, minWidth: 86, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', borderRadius: 11, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    headingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
+    subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
+    refreshButton: { minHeight: 50, minWidth: 108, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 11, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     refreshContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    refreshText: { color: palette.dirtyOrange, fontSize: 10, fontFamily: fontFamilies.semiBold },
+    refreshText: { color: palette.dirtyOrange, fontSize: 13, fontFamily: fontFamilies.semiBold },
     pressed: { opacity: 0.75 },
-    error: { color: palette.danger, fontSize: 11, fontFamily: fontFamilies.medium },
+    error: { color: palette.danger, fontSize: 13, fontFamily: fontFamilies.medium },
     loading: { minHeight: 150, justifyContent: 'center', alignItems: 'center', gap: 10 },
-    hint: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular },
+    hint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular },
     metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    metricCard: { flexGrow: 1, minWidth: 0, minHeight: 128, overflow: 'hidden', padding: 16, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    metricCard: { flexGrow: 1, minWidth: 0, minHeight: 140, overflow: 'hidden', padding: 18, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 34 },
     metricIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
     accent_orange: { backgroundColor: palette.pumpkinOrange },
     accent_yellow: { backgroundColor: palette.burntYellow },
     accent_warning: { backgroundColor: palette.statusLowText },
     accent_neutral: { backgroundColor: palette.muted },
-    metricLabel: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
-    metricValue: { color: palette.ink, fontSize: 23, fontFamily: fontFamilies.bold, marginTop: 6 },
-    metricHint: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular, marginTop: 4 },
+    metricLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
+    metricValue: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold, marginTop: 6 },
+    metricHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
     contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 },
     statusCard: { flexGrow: 1, flexBasis: 280, padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     activityCard: { flexGrow: 2, flexBasis: 460, minWidth: 0, padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     activityCardNarrow: { width: '100%', flexGrow: 1, flexBasis: '100%' },
-    viewAllButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, borderRadius: 9, borderWidth: 1, borderColor: palette.line },
-    viewAllText: { color: palette.dirtyOrange, fontSize: 9, fontFamily: fontFamilies.semiBold },
+    viewAllButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: palette.line },
+    viewAllText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
     movementCard: { padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 },
     sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    cardTitle: { color: palette.ink, fontSize: 15, fontFamily: fontFamilies.semiBold },
-    cardHint: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular, marginTop: 4 },
+    cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+    cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
     legend: { flexDirection: 'row', gap: 13 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     legendDot: { width: 7, height: 7, borderRadius: 4 },
-    legendText: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+    legendText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
     chart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 125, marginTop: 10 },
     chartDay: { flex: 1, height: 125, justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
-    chartCount: { color: palette.muted, fontSize: 8, fontFamily: fontFamilies.medium },
+    chartCount: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
     barTrack: { width: 22, height: 94, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 7, backgroundColor: palette.surfaceSubtle },
     barIncoming: { width: '100%', backgroundColor: palette.burntYellow },
     barOutgoing: { width: '100%', backgroundColor: palette.pumpkinOrange },
-    chartLabel: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
-    chartEmpty: { color: palette.muted, fontSize: 9, textAlign: 'center', fontFamily: fontFamilies.regular },
+    chartLabel: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+    chartEmpty: { color: palette.muted, fontSize: 11, textAlign: 'center', fontFamily: fontFamilies.regular },
     statusRow: { marginTop: 20 },
     statusLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
     statusDot: { width: 8, height: 8, borderRadius: 4 },
-    statusLabel: { flex: 1, color: palette.ink, fontSize: 10, fontFamily: fontFamilies.medium },
-    statusValue: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.semiBold },
+    statusLabel: { flex: 1, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.medium },
+    statusValue: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.semiBold },
     progressTrack: { height: 8, overflow: 'hidden', borderRadius: 8, backgroundColor: palette.surfaceSubtle },
     progressFill: { height: '100%', borderRadius: 8 },
-    activityCount: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
-    activityRow: { minHeight: 63, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: palette.line },
-    activityIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+    activityCount: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+    activityRow: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: palette.line },
+    activityIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
     activityCopy: { flex: 1, minWidth: 0, paddingVertical: 8 },
-    activityTitle: { color: palette.muted, fontSize: 9, lineHeight: 15, fontFamily: fontFamilies.regular },
+    activityTitle: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular },
     actorName: { color: palette.ink, fontFamily: fontFamilies.semiBold },
-    activityItem: { color: palette.dirtyOrange, fontSize: 9, fontFamily: fontFamilies.medium, marginTop: 2 },
-    activityTime: { color: palette.muted, fontSize: 8, fontFamily: fontFamilies.regular, textAlign: 'right' },
-    emptyText: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, paddingVertical: 20 },
+    activityItem: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.medium, marginTop: 2 },
+    activityTime: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, textAlign: 'right' },
+    emptyText: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, paddingVertical: 20 },
     activityModalBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: palette.overlay },
     activityModal: { width: '100%', maxWidth: 640, maxHeight: '85%', alignSelf: 'center', padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     activityModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: palette.line },
-    activityModalTitle: { color: palette.ink, fontSize: 17, fontFamily: fontFamilies.bold },
-    activityModalHint: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 4 },
-    closeActivityButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: palette.surfaceSubtle },
+    activityModalTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.bold },
+    activityModalHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
+    closeActivityButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: palette.surfaceSubtle },
     activityModalScroll: { flexShrink: 1 },
     activityModalContent: { paddingBottom: 8 },
     activityModalLoading: { minHeight: 220, justifyContent: 'center', alignItems: 'center' },
     activityDayGroup: { marginTop: 12 },
-    activityDayHeading: { color: palette.dirtyOrange, fontSize: 10, fontFamily: fontFamilies.semiBold, marginBottom: 4 },
+    activityDayHeading: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold, marginBottom: 4 },
     activityPagination: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 13, borderTopWidth: 1, borderTopColor: palette.line },
-    paginationButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 9, borderWidth: 1, borderColor: palette.line },
+    paginationButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11, borderRadius: 9, borderWidth: 1, borderColor: palette.line },
     paginationDisabled: { opacity: 0.4 },
-    paginationText: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.medium },
-    paginationStatus: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+    paginationText: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
+    paginationStatus: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
   });
 }

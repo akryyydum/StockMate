@@ -12,6 +12,14 @@ export type NewUser = Pick<User, 'name' | 'email'> & { password: string };
 
 export type InventoryStatus = 'in-stock' | 'low-stock' | 'out-of-stock';
 
+export type LowStockItem = {
+  id: string;
+  name: string;
+  quantity: number;
+  minimumStock: number;
+  unit: string;
+};
+
 export type InventoryItem = {
   id: string;
   name: string;
@@ -61,6 +69,8 @@ export type ActivityPage = {
   totalPages: number;
 };
 
+export type ActivityRetention = 'week' | 'month' | 'never';
+
 export type DashboardOverview = {
   summary: {
     stockValue: number;
@@ -76,6 +86,7 @@ export type DashboardOverview = {
   };
   activities: DashboardActivity[];
   activityTotal: number;
+  lowStockItems?: LowStockItem[];
   dailyMovements: {
     date: string;
     label: string;
@@ -93,6 +104,7 @@ export type AuthSession = {
 export type AccountSettings = {
   currency: CurrencyCode;
   sessionDurationMinutes: number | null;
+  activityRetention: ActivityRetention;
 };
 
 export class ApiError extends Error {

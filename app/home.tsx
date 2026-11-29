@@ -11,7 +11,7 @@ import Settings2 from 'lucide-react-native/icons/settings-2';
 import Sun from 'lucide-react-native/icons/sun';
 import UsersRound from 'lucide-react-native/icons/users-round';
 import X from 'lucide-react-native/icons/x';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
   Image,
@@ -25,11 +25,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { authApi } from '../src/auth/authApi';
+import { authApi, type ActivityRetention, type LowStockItem } from '../src/auth/authApi';
 import { useAuth } from '../src/auth/AuthProvider';
 import { Dashboard } from '../src/components/Dashboard';
 import { InventoryDashboard } from '../src/components/InventoryDashboard';
 import { LoadingAnimation } from '../src/components/LoadingAnimation';
+import { LowStockNotification } from '../src/components/LowStockNotification';
 import { UserManagement } from '../src/components/UserManagement';
 import { useAppTheme } from '../src/ThemeProvider';
 import { fontFamilies, ThemeColors } from '../src/theme';
@@ -48,6 +49,7 @@ export default function HomeScreen() {
   const [section, setSection] = useState<Section>('dashboard');
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [lowStockItems, setLowStockItems] = useState<LowStockItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -59,6 +61,8 @@ export default function HomeScreen() {
   const [draftCurrency, setDraftCurrency] = useState<CurrencyCode>('PHP');
   const [sessionDurationMinutes, setSessionDurationMinutes] = useState<number | null>(120);
   const [draftSessionDurationMinutes, setDraftSessionDurationMinutes] = useState<number | null>(120);
+  const [activityRetention, setActivityRetention] = useState<ActivityRetention>('week');
+  const [draftActivityRetention, setDraftActivityRetention] = useState<ActivityRetention>('week');
   const [customSessionDuration, setCustomSessionDuration] = useState(false);
   const [customSessionMinutes, setCustomSessionMinutes] = useState('180');
   const [settingsLoading, setSettingsLoading] = useState(true);
@@ -66,6 +70,9 @@ export default function HomeScreen() {
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [sessionDurationError, setSessionDurationError] = useState<string | null>(null);
   const styles = createStyles(palette);
+  const handleLowStockChange = useCallback((items: LowStockItem[]) => {
+    setLowStockItems(items);
+  }, []);
 
   useEffect(() => {
     if (!accessToken || user?.role !== 'superadmin') return;
@@ -77,6 +84,8 @@ export default function HomeScreen() {
           setDraftCurrency(settings.currency);
           setSessionDurationMinutes(settings.sessionDurationMinutes);
           setDraftSessionDurationMinutes(settings.sessionDurationMinutes);
+          setActivityRetention(settings.activityRetention);
+          setDraftActivityRetention(settings.activityRetention);
           setSettingsError(null);
         }
       })
@@ -105,6 +114,8 @@ export default function HomeScreen() {
       setDraftCurrency(settings.currency);
       setSessionDurationMinutes(settings.sessionDurationMinutes);
       setDraftSessionDurationMinutes(settings.sessionDurationMinutes);
+      setActivityRetention(settings.activityRetention);
+      setDraftActivityRetention(settings.activityRetention);
       setCustomSessionDuration(
         settings.sessionDurationMinutes !== null &&
           ![30, 60, 120].includes(settings.sessionDurationMinutes),
@@ -198,6 +209,7 @@ export default function HomeScreen() {
     setMenuOpen(false);
     setDraftCurrency(currencyCode);
     setDraftSessionDurationMinutes(sessionDurationMinutes);
+    setDraftActivityRetention(activityRetention);
     const isCustom = sessionDurationMinutes !== null && ![30, 60, 120].includes(sessionDurationMinutes);
     setCustomSessionDuration(isCustom);
     setCustomSessionMinutes(isCustom ? String(sessionDurationMinutes) : '180');
@@ -226,9 +238,12 @@ export default function HomeScreen() {
       const settings = await authApi.updateSettings(accessToken, {
         currency: draftCurrency,
         sessionDurationMinutes: nextSessionDuration,
+        activityRetention: draftActivityRetention,
       });
       setCurrencyCode(settings.currency);
       setSessionDurationMinutes(settings.sessionDurationMinutes);
+      setActivityRetention(settings.activityRetention);
+      setDraftActivityRetention(settings.activityRetention);
       setSettingsVisible(false);
     } catch (saveError) {
       setSettingsError(saveError instanceof Error ? saveError.message : 'Unable to save account settings.');
@@ -287,7 +302,6 @@ export default function HomeScreen() {
           <View>
             {isDesktop ? (
               <>
-                <Text style={styles.topbarEyebrow}>STOCKMATE CAFÉ</Text>
                 <Text style={styles.topbarTitle}>
                   {section === 'dashboard'
                     ? 'Dashboard'
@@ -303,16 +317,19 @@ export default function HomeScreen() {
               </View>
             )}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
-            onPress={toggleMode}
-            style={({ pressed }) => [styles.themeToggle, pressed && styles.navPressed]}
-          >
-            {mode === 'light'
-              ? <Moon size={18} color={palette.dirtyOrange} strokeWidth={1.9} />
-              : <Sun size={18} color={palette.dirtyOrange} strokeWidth={1.9} />}
-          </Pressable>
+          <View style={styles.topbarActions}>
+            <LowStockNotification items={lowStockItems} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
+              onPress={toggleMode}
+              style={({ pressed }) => [styles.themeToggle, pressed && styles.navPressed]}
+            >
+              {mode === 'light'
+                ? <Moon size={18} color={palette.dirtyOrange} strokeWidth={1.9} />
+                : <Sun size={18} color={palette.dirtyOrange} strokeWidth={1.9} />}
+            </Pressable>
+          </View>
         </View>
 
         <ScrollView
@@ -322,11 +339,24 @@ export default function HomeScreen() {
         >
           <PageTransition key={section}>
             {section === 'dashboard' ? (
-              <Dashboard accessToken={accessToken} currencyCode={currencyCode} />
+              <Dashboard
+                accessToken={accessToken}
+                currencyCode={currencyCode}
+                onLowStockChange={handleLowStockChange}
+              />
             ) : section === 'inventory' ? (
-              <InventoryDashboard accessToken={accessToken} currencyCode={currencyCode} />
+              <InventoryDashboard
+                accessToken={accessToken}
+                currencyCode={currencyCode}
+                onLowStockChange={handleLowStockChange}
+              />
             ) : (
-              <UserManagement accessToken={accessToken} role={signedInUser.role} currentUserId={signedInUser.id} />
+              <UserManagement
+                accessToken={accessToken}
+                role={signedInUser.role}
+                currentUserId={signedInUser.id}
+                lowStockItems={lowStockItems}
+              />
             )}
           </PageTransition>
           <Text style={styles.footer}>StockMate · Your Inventory, Your Control.</Text>
@@ -572,6 +602,45 @@ export default function HomeScreen() {
                     Sessions remain active until users sign out or an administrator revokes them.
                   </Text>
                 ) : null}
+              </View>
+              <View style={styles.settingsSection}>
+                <Text style={styles.settingsLabel}>RECENT ACTIVITY RETENTION</Text>
+                <Text style={styles.settingsDescription}>
+                  Choose how long activity history is kept before it is automatically removed.
+                </Text>
+                <View style={styles.sessionDurationOptions}>
+                  {[
+                    { label: '1 week', value: 'week' as const },
+                    { label: '1 month', value: 'month' as const },
+                    { label: 'Never remove', value: 'never' as const },
+                  ].map((option) => {
+                    const selected = draftActivityRetention === option.value;
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        disabled={Boolean(settingsError)}
+                        key={option.value}
+                        onPress={() => setDraftActivityRetention(option.value)}
+                        style={[
+                          styles.sessionDurationOption,
+                          selected && styles.sessionDurationOptionSelected,
+                          settingsError && styles.currencyOptionDisabled,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.sessionDurationLabel,
+                            selected && styles.sessionDurationLabelSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                        {selected ? <Check size={15} color={palette.dirtyOrange} strokeWidth={2} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
               <View style={styles.settingsActions}>
                 <Pressable
@@ -979,44 +1048,44 @@ function createStyles(palette: ThemeColors) {
     brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
     brandCompact: { marginBottom: 0 },
     brandIcon: { width: 37, height: 37, borderRadius: 13 },
-    brandName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.bold },
-    brandTagline: { color: palette.muted, fontSize: 8, fontFamily: fontFamilies.regular, marginTop: 1 },
-    navCaption: { color: palette.muted, fontSize: 8, letterSpacing: 1.1, fontFamily: fontFamilies.semiBold, marginBottom: 9, paddingHorizontal: 10 },
-    navButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, borderRadius: 10, marginBottom: 4, overflow: 'hidden' },
+    brandName: { color: palette.ink, fontSize: 17, fontFamily: fontFamilies.bold },
+    brandTagline: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 1 },
+    navCaption: { color: palette.muted, fontSize: 10, letterSpacing: 1.1, fontFamily: fontFamilies.semiBold, marginBottom: 9, paddingHorizontal: 10 },
+    navButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, borderRadius: 10, marginBottom: 4, overflow: 'hidden' },
     collapsedNavButton: { justifyContent: 'center', paddingHorizontal: 0 },
     navSelected: { backgroundColor: palette.accentSoft },
     navPressed: { opacity: 0.78 },
-    navText: { flex: 1, color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
+    navText: { flex: 1, color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
     navTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
     navIndicator: { width: 3, height: 24, borderRadius: 2, position: 'absolute', right: 0, backgroundColor: palette.pumpkinOrange },
     sidebarBottom: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 15 },
     sidebarProfile: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    profileAvatar: { width: 31, height: 31, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
-    profileAvatarText: { color: palette.dirtyOrange, fontSize: 11, fontFamily: fontFamilies.bold },
+    profileAvatar: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
+    profileAvatarText: { color: palette.dirtyOrange, fontSize: 15, fontFamily: fontFamilies.bold },
     profileCopy: { flex: 1 },
-    profileName: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.semiBold },
-    profileRole: { color: palette.muted, fontSize: 7, letterSpacing: 0.6, fontFamily: fontFamilies.medium, marginTop: 3 },
-    profileEmail: { color: palette.muted, fontSize: 8, fontFamily: fontFamilies.regular, marginTop: 9, paddingLeft: 40 },
-    settingsButton: { minHeight: 36, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
-    logoutButton: { minHeight: 36, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
+    profileName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
+    profileRole: { color: palette.muted, fontSize: 10, letterSpacing: 0.6, fontFamily: fontFamilies.medium, marginTop: 4 },
+    profileEmail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 10, paddingLeft: 47 },
+    settingsButton: { minHeight: 44, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
+    logoutButton: { minHeight: 44, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
     collapsedLogoutButton: { alignItems: 'center', paddingHorizontal: 0 },
     logoutPressed: { backgroundColor: palette.surfaceSubtle },
     logoutContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    logoutText: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+    logoutText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
     main: { flex: 1, minWidth: 0, backgroundColor: palette.background },
-    topbar: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 26, borderBottomWidth: 1, borderBottomColor: palette.line, backgroundColor: palette.paper },
-    topbarEyebrow: { color: palette.muted, fontSize: 7, letterSpacing: 1.1, fontFamily: fontFamilies.semiBold },
-    topbarTitle: { color: palette.ink, fontSize: 15, fontFamily: fontFamilies.semiBold, marginTop: 3 },
+    topbar: { minHeight: 84, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 28, borderBottomWidth: 1, borderBottomColor: palette.line, backgroundColor: palette.paper },
+    topbarTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
+    topbarActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     mobileTopbarBrand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     mobileTopbarLogo: { width: 34, height: 34, borderRadius: 10 },
-    themeToggle: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
+    themeToggle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
     themeToggleIcon: { color: palette.dirtyOrange, fontSize: 21, lineHeight: 26 },
     contentScroll: { flex: 1 },
-    content: { width: '100%', alignSelf: 'stretch', padding: 20, gap: 17 },
-    footer: { color: palette.muted, fontSize: 8, textAlign: 'center', fontFamily: fontFamilies.regular, marginTop: 2 },
+    content: { width: '100%', alignSelf: 'stretch', padding: 24, gap: 20 },
+    footer: { color: palette.muted, fontSize: 10, textAlign: 'center', fontFamily: fontFamilies.regular, marginTop: 2 },
     mobileBottomNav: { minHeight: 64, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: palette.line, backgroundColor: palette.paper },
     mobileTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 7 },
-    mobileTabLabel: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+    mobileTabLabel: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
     mobileTabLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
     mobileTabIndicator: { position: 'absolute', top: 0, width: 28, height: 2, borderRadius: 2, backgroundColor: palette.pumpkinOrange },
     mobileMenuBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(33, 29, 26, 0.42)' },
@@ -1024,68 +1093,68 @@ function createStyles(palette: ThemeColors) {
     mobileMenuPanel: { width: '100%', paddingTop: 20, paddingBottom: 24, paddingHorizontal: 20, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper, elevation: 12, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: -5 } },
     mobileMenuHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
     mobileAccountIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    mobileMenuClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
+    mobileMenuClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
     mobileMenuActions: { gap: 6, borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 10 },
     mobileMenuAction: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 10, borderRadius: 10 },
     mobileSignOut: { backgroundColor: palette.dangerSoft },
-    mobileSignOutText: { color: palette.danger, fontSize: 10, fontFamily: fontFamilies.semiBold },
+    mobileSignOutText: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.semiBold },
     mobileMenuProfile: { flex: 1 },
-    mobileMenuEmail: { color: palette.muted, fontSize: 8, fontFamily: fontFamilies.regular, marginTop: 2 },
+    mobileMenuEmail: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 2 },
     settingsBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: palette.overlay },
     settingsScroll: { flexGrow: 1, justifyContent: 'center' },
     settingsCard: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 22, borderWidth: 1, borderColor: palette.line, borderRadius: 20, backgroundColor: palette.paper },
     settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22 },
     settingsTitleGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
     settingsTitleIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.orangeSoft },
-    settingsTitle: { color: palette.ink, fontSize: 16, fontFamily: fontFamilies.semiBold },
-    settingsSubtitle: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.regular, marginTop: 3 },
-    settingsClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
+    settingsTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
+    settingsSubtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 3 },
+    settingsClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
     settingsSection: { gap: 8, marginBottom: 18 },
-    settingsLabel: { color: palette.muted, fontSize: 8, letterSpacing: 0.8, fontFamily: fontFamilies.semiBold },
-    settingsDescription: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular, marginBottom: 4 },
+    settingsLabel: { color: palette.muted, fontSize: 12, letterSpacing: 0.8, fontFamily: fontFamilies.semiBold },
+    settingsDescription: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginBottom: 4 },
     settingsLoading: { minHeight: 140, justifyContent: 'center', alignItems: 'center' },
     currencyOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    currencyOption: { width: '46%', minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
+    currencyOption: { width: '46%', minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
     currencyOptionSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
     currencyOptionDisabled: { opacity: 0.55 },
-    currencyCode: { color: palette.ink, fontSize: 10, fontFamily: fontFamilies.semiBold },
+    currencyCode: { color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
     currencyCodeSelected: { color: palette.dirtyOrange },
-    currencyLabel: { flex: 1, color: palette.muted, fontSize: 8, fontFamily: fontFamilies.regular },
-    currencyPreview: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium, marginTop: 6 },
+    currencyLabel: { flex: 1, color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular },
+    currencyPreview: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium, marginTop: 6 },
     sessionDurationOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    sessionDurationOption: { width: '46%', minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 10, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
+    sessionDurationOption: { width: '46%', minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
     sessionDurationOptionSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
-    sessionDurationLabel: { color: palette.muted, fontSize: 9, fontFamily: fontFamilies.medium },
+    sessionDurationLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
     sessionDurationLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
     customSessionField: { gap: 6, marginTop: 5 },
-    customSessionLabel: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.medium },
-    customSessionInput: { height: 42, paddingHorizontal: 11, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 10, fontFamily: fontFamilies.regular },
-    customSessionHint: { color: palette.muted, fontSize: 8, lineHeight: 13, fontFamily: fontFamilies.regular },
-    sessionWarning: { color: palette.dirtyOrange, fontSize: 9, lineHeight: 14, fontFamily: fontFamilies.medium, marginTop: 4 },
+    customSessionLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
+    customSessionInput: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+    customSessionHint: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular },
+    sessionWarning: { color: palette.dirtyOrange, fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.medium, marginTop: 4 },
     settingsErrorRow: { gap: 8, marginTop: 6 },
-    settingsError: { color: palette.danger, fontSize: 10, fontFamily: fontFamilies.medium },
-    settingsRetry: { color: palette.dirtyOrange, fontSize: 10, fontFamily: fontFamilies.semiBold },
+    settingsError: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium },
+    settingsRetry: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
     settingsActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 22 },
-    settingsCancel: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: palette.line },
-    settingsCancelText: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
-    settingsSave: { minHeight: 40, minWidth: 112, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: palette.pumpkinOrange },
+    settingsCancel: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 10, borderWidth: 1, borderColor: palette.line },
+    settingsCancelText: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
+    settingsSave: { minHeight: 52, minWidth: 140, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18, borderRadius: 10, backgroundColor: palette.pumpkinOrange },
     settingsSaveDisabled: { opacity: 0.5 },
-    settingsSaveText: { color: '#fff', fontSize: 10, fontFamily: fontFamilies.semiBold },
+    settingsSaveText: { color: '#fff', fontSize: 13, fontFamily: fontFamilies.semiBold },
     gatePage: { flex: 1, backgroundColor: palette.background },
     gateScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
     gateCard: { width: '100%', maxWidth: 500, alignSelf: 'center', padding: 25, borderWidth: 1, borderColor: palette.line, borderRadius: 22, backgroundColor: palette.paper },
     gatePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 99, backgroundColor: palette.yellowSoft },
     gatePillDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.dirtyOrange },
     gatePillText: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 0.8, fontFamily: fontFamilies.bold },
-    gateTitle: { color: palette.ink, fontSize: 23, fontFamily: fontFamilies.bold, marginTop: 15 },
-    gateDescription: { color: palette.muted, fontSize: 11, lineHeight: 18, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 16 },
+    gateTitle: { color: palette.ink, fontSize: 27, fontFamily: fontFamilies.bold, marginTop: 15 },
+    gateDescription: { color: palette.muted, fontSize: 13, lineHeight: 21, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 16 },
     field: { marginBottom: 12 },
-    fieldLabel: { color: palette.ink, fontSize: 9, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-    input: { height: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 10, fontFamily: fontFamilies.regular },
-    error: { color: palette.danger, fontSize: 10, fontFamily: fontFamilies.medium, marginBottom: 10 },
-    primaryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.pumpkinOrange },
+    fieldLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
+    input: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+    error: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium, marginBottom: 10 },
+    primaryButton: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.pumpkinOrange },
     primaryButtonPressed: { opacity: 0.85 },
-    primaryButtonText: { color: '#fff', fontSize: 10, fontFamily: fontFamilies.semiBold },
-    gateHint: { color: palette.muted, fontSize: 9, lineHeight: 15, fontFamily: fontFamilies.regular, marginTop: 12 },
+    primaryButtonText: { color: '#fff', fontSize: 12, fontFamily: fontFamilies.semiBold },
+    gateHint: { color: palette.muted, fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.regular, marginTop: 12 },
   });
 }

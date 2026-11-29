@@ -52,6 +52,10 @@ describe('authentication API input handling', () => {
       'SGD',
     ]);
     assert.equal(User.schema.path('sessionDurationMinutes').getDefault(), 120);
+    assert.equal(User.schema.path('activityRetention').getDefault(), 'week');
+    const activityTtlIndex = ActivityLog.schema.indexes().find(([fields]) => fields.expiresAt === 1);
+    assert.ok(activityTtlIndex);
+    assert.equal(activityTtlIndex[1].expireAfterSeconds, 0);
     assert.equal(RefreshToken.schema.path('expiresAt').options.default, null);
     assert.equal(Boolean(RefreshToken.schema.path('expiresAt').isRequired), false);
   });
@@ -74,6 +78,13 @@ describe('authentication API input handling', () => {
     }
 
     assert.equal(settingsSchema.safeParse({}).success, false);
+  });
+
+  it('accepts only supported activity retention settings', () => {
+    for (const activityRetention of ['week', 'month', 'never']) {
+      assert.equal(settingsSchema.safeParse({ activityRetention }).success, true);
+    }
+    assert.equal(settingsSchema.safeParse({ activityRetention: 'day' }).success, false);
   });
 
   it('creates six-digit password reset codes and rejects a different code', () => {
