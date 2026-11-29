@@ -12,12 +12,12 @@ import Sun from 'lucide-react-native/icons/sun';
 import UsersRound from 'lucide-react-native/icons/users-round';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Animated,
   Image,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -254,7 +254,7 @@ export default function HomeScreen() {
 
   if (signedInUser.mustChangeCredentials) {
     return (
-      <SafeAreaView style={styles.gatePage}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.gatePage}>
         <ScrollView contentContainerStyle={styles.gateScroll} keyboardShouldPersistTaps="handled">
           <View style={styles.gateCard}>
             <Brand />
@@ -281,7 +281,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.app, !isDesktop && styles.mobileApp]}>
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.app, !isDesktop && styles.mobileApp]}>
       {isDesktop ? (
         <Animated.View style={[styles.sidebarFrame, { width: sidebarWidth }]}>
           <Sidebar
@@ -1028,7 +1028,7 @@ function PrimaryButton({
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-    app: { flex: 1, flexDirection: 'row', backgroundColor: palette.background },
+    app: { flex: 1, flexDirection: 'row', backgroundColor: palette.paper },
     mobileApp: { flexDirection: 'column' },
     sidebarFrame: { height: '100%', flexShrink: 0, overflow: 'hidden' },
     sidebar: {
