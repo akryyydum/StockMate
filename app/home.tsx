@@ -17,6 +17,7 @@ import {
   Animated,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -43,7 +44,7 @@ export default function HomeScreen() {
   const { palette, mode, toggleMode } = useAppTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 980;
+  const isDesktop = width >= 980 || (Platform.OS === 'android' && width >= 768);
   const [sidebarWidth] = useState(() => new Animated.Value(248));
   const [mobileMenuProgress] = useState(() => new Animated.Value(0));
   const [section, setSection] = useState<Section>('dashboard');
@@ -355,7 +356,6 @@ export default function HomeScreen() {
                 accessToken={accessToken}
                 role={signedInUser.role}
                 currentUserId={signedInUser.id}
-                lowStockItems={lowStockItems}
               />
             )}
           </PageTransition>
@@ -435,7 +435,7 @@ export default function HomeScreen() {
                   <View style={styles.settingsTitleIcon}>
                     <Settings2 size={18} color={palette.dirtyOrange} strokeWidth={1.9} />
                   </View>
-                  <View>
+                  <View style={styles.settingsHeaderCopy}>
                     <Text style={styles.settingsTitle}>Account settings</Text>
                     <Text style={styles.settingsSubtitle}>Customize how your inventory is displayed.</Text>
                   </View>
@@ -1104,9 +1104,10 @@ function createStyles(palette: ThemeColors) {
     settingsScroll: { flexGrow: 1, justifyContent: 'center' },
     settingsCard: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 22, borderWidth: 1, borderColor: palette.line, borderRadius: 20, backgroundColor: palette.paper },
     settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22 },
-    settingsTitleGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
+    settingsTitleGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 11 },
+    settingsHeaderCopy: { flex: 1, minWidth: 0 },
     settingsTitleIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.orangeSoft },
-    settingsTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
+    settingsTitle: { flexShrink: 1, color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
     settingsSubtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 3 },
     settingsClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
     settingsSection: { gap: 8, marginBottom: 18 },

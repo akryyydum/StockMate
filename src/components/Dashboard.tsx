@@ -36,7 +36,6 @@ import { useAppTheme } from '../ThemeProvider';
 import { fontFamilies, ThemeColors } from '../theme';
 import { createCurrencyFormatter, type CurrencyCode } from '../utils/currency';
 import { LoadingAnimation } from './LoadingAnimation';
-import { LowStockNotification } from './LowStockNotification';
 
 type Props = {
   accessToken: string;
@@ -115,7 +114,6 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
           <Text style={styles.subtitle}>Your café inventory and team activity at a glance.</Text>
         </View>
         <View style={styles.headingActions}>
-          <LowStockNotification items={data?.lowStockItems ?? []} />
           <Pressable
             accessibilityRole="button"
             disabled={loading}
@@ -151,7 +149,7 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
           </View>
 
           <View style={styles.movementCard}>
-            <View style={styles.activityHeader}>
+            <View style={[styles.activityHeader, isNarrow && styles.activityHeaderNarrow]}>
               <View>
                 <Text style={styles.cardTitle}>Stock movement</Text>
                 <Text style={styles.cardHint}>Incoming and outgoing movements · last 7 days</Text>
@@ -524,12 +522,12 @@ function createStyles(palette: ThemeColors) {
     metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     metricCard: { flexGrow: 1, minWidth: 0, minHeight: 140, overflow: 'hidden', padding: 18, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 34 },
-    metricIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    metricIcon: { width: 32, height: 32, flexShrink: 0, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
     accent_orange: { backgroundColor: palette.pumpkinOrange },
     accent_yellow: { backgroundColor: palette.burntYellow },
     accent_warning: { backgroundColor: palette.statusLowText },
     accent_neutral: { backgroundColor: palette.muted },
-    metricLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
+    metricLabel: { flex: 1, minWidth: 0, color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
     metricValue: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold, marginTop: 6 },
     metricHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
     contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 },
@@ -540,6 +538,7 @@ function createStyles(palette: ThemeColors) {
     viewAllText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
     movementCard: { padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
     activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 },
+    activityHeaderNarrow: { flexDirection: 'column', alignItems: 'flex-start' },
     sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
     cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },

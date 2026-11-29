@@ -6,23 +6,24 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { authApi, LowStockItem, User } from '../auth/authApi';
+import { authApi, User } from '../auth/authApi';
 import { useAppTheme } from '../ThemeProvider';
 import { fontFamilies, ThemeColors } from '../theme';
 import { LoadingAnimation } from './LoadingAnimation';
-import { LowStockNotification } from './LowStockNotification';
 
 type Props = {
   accessToken: string;
   role: User['role'];
   currentUserId: string;
-  lowStockItems: LowStockItem[];
 };
 
-export function UserManagement({ accessToken, role, currentUserId, lowStockItems }: Props) {
+export function UserManagement({ accessToken, role, currentUserId }: Props) {
   const { palette } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 600;
   const styles = createStyles(palette);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -148,7 +149,6 @@ export function UserManagement({ accessToken, role, currentUserId, lowStockItems
           <Text style={styles.title}>User management</Text>
           <Text style={styles.subtitle}>Manage who can access your café inventory.</Text>
         </View>
-        <LowStockNotification items={lowStockItems} />
       </View>
 
       <View style={styles.card}>
@@ -170,31 +170,35 @@ export function UserManagement({ accessToken, role, currentUserId, lowStockItems
         ) : null}
 
         {!loading ? users.map((user) => (
-          <View key={user.id} style={styles.userRow}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{user.name.slice(0, 1).toUpperCase()}</Text>
-            </View>
-            <View style={styles.userDetails}>
-              <Text style={styles.userName}>{user.name}</Text>
-              <Text style={styles.userEmail}>{user.email}</Text>
-            </View>
-            <View style={[styles.roleBadge, user.role === 'superadmin' && styles.superadminBadge]}>
-              <Text style={[styles.roleText, user.role === 'superadmin' && styles.superadminText]}>
-                {user.role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN'}
-              </Text>
-            </View>
-            {role === 'superadmin' ? (
-              <View style={styles.rowActions}>
-                <RowAction label="Edit" onPress={() => openEditUser(user)} />
-                <RowAction
-                  label="Remove"
-                  destructive
-                  disabled={user.id === currentUserId}
-                  accessibilityLabel={user.id === currentUserId ? 'Cannot remove your own account' : undefined}
-                  onPress={() => setRemovingUser(user)}
-                />
+          <View key={user.id} style={[styles.userRow, isNarrow && styles.userRowNarrow]}>
+            <View style={styles.userIdentity}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{user.name.slice(0, 1).toUpperCase()}</Text>
               </View>
-            ) : null}
+              <View style={styles.userDetails}>
+                <Text style={styles.userName}>{user.name}</Text>
+                <Text style={styles.userEmail}>{user.email}</Text>
+              </View>
+            </View>
+            <View style={[styles.userControls, isNarrow && styles.userControlsNarrow]}>
+              <View style={[styles.roleBadge, user.role === 'superadmin' && styles.superadminBadge]}>
+                <Text style={[styles.roleText, user.role === 'superadmin' && styles.superadminText]}>
+                  {user.role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN'}
+                </Text>
+              </View>
+              {role === 'superadmin' ? (
+                <View style={styles.rowActions}>
+                  <RowAction label="Edit" onPress={() => openEditUser(user)} />
+                  <RowAction
+                    label="Remove"
+                    destructive
+                    disabled={user.id === currentUserId}
+                    accessibilityLabel={user.id === currentUserId ? 'Cannot remove your own account' : undefined}
+                    onPress={() => setRemovingUser(user)}
+                  />
+                </View>
+              ) : null}
+            </View>
           </View>
         )) : null}
 
@@ -396,10 +400,14 @@ function createStyles(palette: ThemeColors) {
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
   cardSubtitle: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 14 },
-  userRow: { minHeight: 72, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: palette.line },
+  userRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: palette.line },
+  userRowNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
+  userIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  userControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  userControlsNarrow: { width: '100%', justifyContent: 'space-between' },
   avatar: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
   avatarText: { color: palette.dirtyOrange, fontSize: 15, fontFamily: fontFamilies.bold },
-  userDetails: { flex: 1 },
+  userDetails: { flex: 1, minWidth: 0 },
   userName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
   userEmail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 3 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
