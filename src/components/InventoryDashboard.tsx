@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,12 +10,21 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ArrowUpDown from 'lucide-react-native/icons/arrow-up-down';
 import Boxes from 'lucide-react-native/icons/boxes';
+import Check from 'lucide-react-native/icons/check';
 import CircleDollarSign from 'lucide-react-native/icons/circle-dollar-sign';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import Coffee from 'lucide-react-native/icons/coffee';
+import Download from 'lucide-react-native/icons/download';
+import Maximize2 from 'lucide-react-native/icons/maximize-2';
+import Package from 'lucide-react-native/icons/package';
+import Printer from 'lucide-react-native/icons/printer';
+import X from 'lucide-react-native/icons/x';
+import * as Print from 'expo-print';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import {
   authApi,
@@ -45,6 +55,15 @@ type ItemForm = {
 
 type StatusFilter = 'all' | InventoryStatus;
 type MovementForm = { item: InventoryItem; type: 'in' | 'out' } | null;
+type SortColumn = 'name' | 'quantity' | 'minimumStock' | 'unitCost' | 'stockValue' | 'status' | 'updatedAt';
+type SortOrder = 'ascending' | 'descending' | 'recent' | 'oldest';
+
+const SORT_OPTIONS: { value: SortOrder; label: string; detail: string }[] = [
+  { value: 'ascending', label: 'Ascending', detail: 'A to Z · smallest to largest' },
+  { value: 'descending', label: 'Descending', detail: 'Z to A · largest to smallest' },
+  { value: 'recent', label: 'Most recent', detail: 'Recently updated first' },
+  { value: 'oldest', label: 'Oldest', detail: 'Longest since last update' },
+];
 
 const EMPTY_FORM: ItemForm = {
   name: '',
@@ -78,6 +97,16 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
   'out-of-stock': 'Out of stock',
 };
 
+const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
+  name: 'Item',
+  quantity: 'Quantity',
+  minimumStock: 'Minimum stock',
+  unitCost: 'Unit cost',
+  stockValue: 'Stock value',
+  status: 'Status',
+  updatedAt: 'Updated',
+};
+
 export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange }: Props) {
   const { palette } = useAppTheme();
   const { width } = useWindowDimensions();
@@ -98,6 +127,12 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
   const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [sortColumn, setSortColumn] = useState<SortColumn>('updatedAt');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('recent');
+  const [sortMenuColumn, setSortMenuColumn] = useState<SortColumn | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [itemModal, setItemModal] = useState(false);
   const [unitDropdownOpen, setUnitDropdownOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
@@ -129,12 +164,117 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter((item) => {
+    const matches = items.filter((item) => {
       const matchesQuery =
         !query || `${item.name} ${item.category} ${item.unit}`.toLowerCase().includes(query);
       return matchesQuery && (statusFilter === 'all' || item.status === statusFilter);
     });
-  }, [items, search, statusFilter]);
+    return matches.sort((first, second) => {
+      if (sortOrder === 'recent' || sortOrder === 'oldest') {
+        const firstDate = Date.parse(first.updatedAt);
+        const secondDate = Date.parse(second.updatedAt);
+        const firstTime = Number.isNaN(firstDate) ? 0 : firstDate;
+        const secondTime = Number.isNaN(secondDate) ? 0 : secondDate;
+        return sortOrder === 'recent' ? secondTime - firstTime : firstTime - secondTime;
+      }
+
+      let comparison = 0;
+      switch (sortColumn) {
+        case 'name':
+        case 'status':
+          comparison = first[sortColumn].localeCompare(second[sortColumn]);
+          break;
+        case 'updatedAt': {
+          const firstDate = Date.parse(first.updatedAt);
+          const secondDate = Date.parse(second.updatedAt);
+          comparison = (Number.isNaN(firstDate) ? 0 : firstDate) - (Number.isNaN(secondDate) ? 0 : secondDate);
+          break;
+        }
+        default:
+          comparison = first[sortColumn] - second[sortColumn];
+      }
+      return sortOrder === 'ascending' ? comparison : -comparison;
+    });
+  }, [items, search, sortColumn, sortOrder, statusFilter]);
+
+  function chooseSortOrder(order: SortOrder) {
+    if (sortMenuColumn === null) return;
+    setSortColumn(order === 'recent' || order === 'oldest' ? 'updatedAt' : sortMenuColumn);
+    setSortOrder(order);
+    setSortMenuColumn(null);
+  }
+
+  async function exportCsv() {
+    setError(null);
+    setNotice(null);
+    setExporting(true);
+    try {
+      const fileName = `stockmate-inventory-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+      const csv = `\uFEFF${createInventoryCsv(filteredItems)}`;
+      if (Platform.OS === 'web') {
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const [{ File, Paths }, Sharing] = await Promise.all([
+          import('expo-file-system'),
+          import('expo-sharing'),
+        ]);
+        if (!(await Sharing.isAvailableAsync())) {
+          throw new Error('File sharing is not available on this device.');
+        }
+        const file = new File(Paths.cache, fileName);
+        try {
+          file.create();
+          await file.write(csv);
+          await Sharing.shareAsync(file.uri, {
+            dialogTitle: 'Export inventory CSV',
+            mimeType: 'text/csv',
+            UTI: 'public.comma-separated-values-text',
+          });
+        } finally {
+          if (file.exists) file.delete();
+        }
+      }
+      setNotice(`CSV is ready for ${filteredItems.length} item${filteredItems.length === 1 ? '' : 's'}.`);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? `Unable to export CSV: ${exportError.message}` : 'Unable to export CSV.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function printInventory() {
+    setError(null);
+    setNotice(null);
+    setPrinting(true);
+    try {
+      const html = createInventoryPrintHtml(filteredItems, currency);
+      if (Platform.OS === 'web') {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          throw new Error('The browser blocked the print window. Allow pop-ups and try again.');
+        }
+        printWindow.document.open();
+        printWindow.document.write(html);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.addEventListener('afterprint', () => printWindow.close(), { once: true });
+        printWindow.print();
+      } else {
+        await Print.printAsync({ html });
+      }
+    } catch (printError) {
+      setError(printError instanceof Error ? `Unable to print inventory: ${printError.message}` : 'Unable to print inventory.');
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   async function refreshInventory() {
     const data = await authApi.inventory(accessToken);
@@ -253,12 +393,143 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
     }
   }
 
+  function renderFilters() {
+    return (
+      <View style={styles.filters}>
+        <TextInput
+          accessibilityLabel="Search inventory"
+          onChangeText={setSearch}
+          placeholder="Search inventory..."
+          placeholderTextColor={palette.muted}
+          style={styles.search}
+          value={search}
+        />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.statusFilters}
+        >
+          {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((filter) => (
+            <Pressable
+              accessibilityRole="button"
+              key={filter}
+              onPress={() => setStatusFilter(filter)}
+              style={[styles.statusFilter, filter === statusFilter && styles.statusFilterSelected]}
+            >
+              <Text
+                style={[
+                  styles.statusFilterText,
+                  filter === statusFilter && styles.statusFilterTextSelected,
+                ]}
+              >
+                {STATUS_LABELS[filter]}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  function renderTable() {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tableScrollContent}
+      >
+        <View style={styles.table}>
+          <View style={[styles.tableRow, styles.tableHeader]}>
+            <View pointerEvents="none" style={styles.tableHeaderSheen} />
+            <TableCell
+              label="ITEM"
+              width={210}
+              header
+              onPress={() => setSortMenuColumn('name')}
+              selected={sortColumn === 'name'}
+            />
+            <TableCell
+              label="QUANTITY"
+              width={110}
+              header
+              onPress={() => setSortMenuColumn('quantity')}
+              selected={sortColumn === 'quantity'}
+            />
+            <TableCell
+              label="MIN. STOCK"
+              width={112}
+              header
+              onPress={() => setSortMenuColumn('minimumStock')}
+              selected={sortColumn === 'minimumStock'}
+            />
+            <TableCell
+              label="UNIT COST"
+              width={112}
+              header
+              onPress={() => setSortMenuColumn('unitCost')}
+              selected={sortColumn === 'unitCost'}
+            />
+            <TableCell
+              label="STOCK VALUE"
+              width={124}
+              header
+              onPress={() => setSortMenuColumn('stockValue')}
+              selected={sortColumn === 'stockValue'}
+            />
+            <TableCell
+              label="STATUS"
+              width={112}
+              header
+              onPress={() => setSortMenuColumn('status')}
+              selected={sortColumn === 'status'}
+            />
+            <TableCell
+              label="UPDATED"
+              width={132}
+              header
+              onPress={() => setSortMenuColumn('updatedAt')}
+              selected={sortColumn === 'updatedAt'}
+            />
+            <TableCell label="ACTIONS" width={216} header />
+          </View>
+          {filteredItems.map((item, index) => (
+            <View key={item.id} style={[styles.tableRow, index % 2 === 1 && styles.tableRowAlternate]}>
+              <View style={[styles.cell, styles.itemCell, { width: 210, flexGrow: 210 }]}>
+                <View style={styles.itemMark}>
+                  <Package size={17} color={palette.dirtyOrange} strokeWidth={1.9} />
+                </View>
+                <View style={styles.itemCopy}>
+                  <Text numberOfLines={1} style={styles.itemName}>{item.name}</Text>
+                  <Text numberOfLines={1} style={styles.itemSub}>{item.category} · {item.unit}</Text>
+                </View>
+              </View>
+              <TableCell label={formatQuantity(item.quantity)} unit={item.unit} width={110} strong />
+              <TableCell label={formatQuantity(item.minimumStock)} unit={item.unit} width={112} />
+              <TableCell label={currency.format(item.unitCost)} width={112} />
+              <TableCell label={currency.format(item.stockValue)} width={124} />
+              <View style={[styles.cell, { width: 112, flexGrow: 112 }]}>
+                <StatusBadge status={item.status} />
+              </View>
+              <TableCell label={formatUpdatedAt(item.updatedAt)} width={132} />
+              <View style={[styles.cell, styles.actionCell, { width: 216, flexGrow: 216 }]}>
+                <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
+                <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
+                <SmallButton label="Edit" onPress={() => openEditItem(item)} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <View style={styles.page}>
       <View style={styles.headingRow}>
         <View style={styles.headingCopy}>
-          <Text style={styles.title}>Coffee inventory</Text>
-          <Text style={styles.subtitle}>Track quantities, costs, and low-stock levels.</Text>
+          <Text style={styles.overline}>YOUR WORKSPACE / STOCKROOM</Text>
+          <Text style={styles.title}>Everything on your shelves.</Text>
+          <Text style={styles.subtitle}>A live view of the goods that keep your business moving.</Text>
         </View>
         <Button label="+  Add item" onPress={openCreateItem} />
       </View>
@@ -304,45 +575,20 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
       <View style={styles.inventoryCard}>
         <View style={styles.listHeading}>
           <View>
-            <Text style={styles.cardTitle}>Inventory list</Text>
-            <Text style={styles.cardHint}>Coffee, milk, syrups, and café supplies.</Text>
+            <Text style={styles.cardTitle}>Your inventory</Text>
+            <Text style={styles.cardHint}>Browse, search, and keep every item in shape.</Text>
           </View>
-          {loading ? <LoadingAnimation size={20} /> : null}
+          <View style={styles.listHeadingActions}>
+            {loading ? <LoadingAnimation size={20} /> : null}
+            <ToolbarButton
+              icon={Maximize2}
+              label="Full screen"
+              onPress={() => setFullScreen(true)}
+            />
+          </View>
         </View>
 
-        <View style={styles.filters}>
-          <TextInput
-            accessibilityLabel="Search inventory"
-            onChangeText={setSearch}
-            placeholder="Search inventory..."
-            placeholderTextColor={palette.muted}
-            style={styles.search}
-            value={search}
-          />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.statusFilters}
-          >
-            {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((filter) => (
-              <Pressable
-                accessibilityRole="button"
-                key={filter}
-                onPress={() => setStatusFilter(filter)}
-                style={[styles.statusFilter, filter === statusFilter && styles.statusFilterSelected]}
-              >
-                <Text
-                  style={[
-                    styles.statusFilterText,
-                    filter === statusFilter && styles.statusFilterTextSelected,
-                  ]}
-                >
-                  {STATUS_LABELS[filter]}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+        {renderFilters()}
 
         {loading ? (
           <View style={styles.loading}>
@@ -362,45 +608,117 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
             {items.length === 0 ? <Button label="+  Add your first item" onPress={openCreateItem} /> : null}
           </View>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tableScrollContent}
-          >
-            <View style={styles.table}>
-              <View style={[styles.tableRow, styles.tableHeader]}>
-                <TableCell label="ITEM" width={210} header />
-                <TableCell label="QUANTITY" width={110} header />
-                <TableCell label="MIN. STOCK" width={112} header />
-                <TableCell label="UNIT COST" width={112} header />
-                <TableCell label="STOCK VALUE" width={124} header />
-                <TableCell label="STATUS" width={112} header />
-                <TableCell label="ACTIONS" width={216} header />
-              </View>
-              {filteredItems.map((item) => (
-                <View key={item.id} style={styles.tableRow}>
-                  <View style={[styles.cell, styles.itemCell, { width: 210, flexGrow: 210 }]}>
-                    <Text numberOfLines={1} style={styles.itemName}>{item.name}</Text>
-                    <Text numberOfLines={1} style={styles.itemSub}>{item.category} · {item.unit}</Text>
-                  </View>
-                  <TableCell label={formatQuantity(item.quantity)} unit={item.unit} width={110} strong />
-                  <TableCell label={formatQuantity(item.minimumStock)} unit={item.unit} width={112} />
-                  <TableCell label={currency.format(item.unitCost)} width={112} />
-                  <TableCell label={currency.format(item.stockValue)} width={124} />
-                  <View style={[styles.cell, { width: 112, flexGrow: 112 }]}>
-                    <StatusBadge status={item.status} />
-                  </View>
-                  <View style={[styles.cell, styles.actionCell, { width: 216, flexGrow: 216 }]}>
-                    <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
-                    <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
-                    <SmallButton label="Edit" onPress={() => openEditItem(item)} />
-                  </View>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
+          renderTable()
         )}
       </View>
+
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setFullScreen(false)}
+        visible={fullScreen}
+      >
+        <SafeAreaView style={styles.fullscreenPanel} edges={['top', 'bottom']}>
+          <View style={styles.fullscreenHeading}>
+            <View style={styles.fullscreenHeadingCopy}>
+              <Text style={styles.overline}>YOUR WORKSPACE / FULL VIEW</Text>
+              <Text style={styles.fullscreenTitle}>Inventory</Text>
+              <Text style={styles.cardHint}>{filteredItems.length} items · sorted and filtered view</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close full-screen inventory"
+              onPress={() => setFullScreen(false)}
+              style={({ pressed }) => [styles.closeButton, pressed && styles.smallButtonPressed]}
+            >
+              <X size={20} color={palette.ink} strokeWidth={2} />
+            </Pressable>
+          </View>
+          <View style={styles.fullscreenActions}>
+            <Button label="+  Add item" onPress={openCreateItem} />
+            <ToolbarButton
+              icon={Download}
+              label={exporting ? 'Preparing CSV...' : 'Export CSV'}
+              onPress={exportCsv}
+              busy={exporting}
+            />
+            <ToolbarButton
+              icon={Printer}
+              label={printing ? 'Preparing print...' : 'Print'}
+              onPress={printInventory}
+              busy={printing}
+            />
+          </View>
+          {error && !itemModal && !movement ? <Feedback text={error} danger /> : null}
+          {notice ? <Feedback text={notice} /> : null}
+          {renderFilters()}
+          <ScrollView
+            style={styles.fullscreenTable}
+            contentContainerStyle={styles.fullscreenTableContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            {loading ? (
+              <View style={styles.loading}>
+                <LoadingAnimation label="Loading inventory" size={40} />
+              </View>
+            ) : filteredItems.length === 0 ? (
+              <View style={styles.empty}>
+                <Coffee size={29} color={palette.dirtyOrange} strokeWidth={1.7} />
+                <Text style={styles.emptyTitle}>No items match those filters</Text>
+                <Text style={styles.emptyHint}>Try a different search or status.</Text>
+              </View>
+            ) : renderTable()}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSortMenuColumn(null)}
+        transparent
+        visible={sortMenuColumn !== null}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close sort options"
+            onPress={() => setSortMenuColumn(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.sortMenuCard}>
+            <Text style={styles.sortMenuEyebrow}>TABLE FILTER</Text>
+            <Text style={styles.sortMenuTitle}>
+              Sort {sortMenuColumn ? SORT_COLUMN_LABELS[sortMenuColumn].toLowerCase() : 'inventory'}
+            </Text>
+            {SORT_OPTIONS.map((option) => {
+              const dateOrder = option.value === 'recent' || option.value === 'oldest';
+              const selected =
+                sortOrder === option.value &&
+                (dateOrder ? sortColumn === 'updatedAt' : sortColumn === sortMenuColumn);
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={option.value}
+                  onPress={() => chooseSortOrder(option.value)}
+                  style={({ pressed }) => [
+                    styles.sortOption,
+                    selected && styles.sortOptionSelected,
+                    pressed && styles.smallButtonPressed,
+                  ]}
+                >
+                  <View style={styles.sortOptionCopy}>
+                    <Text style={[styles.sortOptionLabel, selected && styles.sortOptionLabelSelected]}>
+                      {option.label}
+                    </Text>
+                    <Text style={styles.sortOptionDetail}>{option.detail}</Text>
+                  </View>
+                  {selected ? <Check size={18} color={palette.dirtyOrange} strokeWidth={2.2} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         animationType="fade"
@@ -533,6 +851,94 @@ function formatQuantity(quantity: number) {
   return Number.isInteger(quantity) ? quantity.toLocaleString() : quantity.toLocaleString(undefined, { maximumFractionDigits: 3 });
 }
 
+function formatUpdatedAt(value: string) {
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp)
+    ? '—'
+    : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(timestamp);
+}
+
+function csvTextCell(value: string) {
+  const safeValue = /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
+  return `"${safeValue.replace(/"/g, '""')}"`;
+}
+
+function createInventoryCsv(items: InventoryItem[]) {
+  const headers = [
+    'Item',
+    'Category',
+    'Unit',
+    'Quantity',
+    'Minimum Stock',
+    'Unit Cost',
+    'Stock Value',
+    'Status',
+    'Last Updated',
+  ];
+  const rows = items.map((item) => [
+    csvTextCell(item.name),
+    csvTextCell(item.category),
+    csvTextCell(item.unit),
+    String(item.quantity),
+    String(item.minimumStock),
+    String(item.unitCost),
+    String(item.stockValue),
+    csvTextCell(item.status),
+    csvTextCell(item.updatedAt),
+  ]);
+  return [headers.map(csvTextCell).join(','), ...rows.map((row) => row.join(','))].join('\r\n');
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function createInventoryPrintHtml(items: InventoryItem[], currency: Intl.NumberFormat) {
+  const headers = ['Item', 'Category', 'Quantity', 'Minimum stock', 'Unit cost', 'Stock value', 'Status', 'Last updated'];
+  const rows = items.map((item) => `
+    <tr>
+      <td><strong>${escapeHtml(item.name)}</strong></td>
+      <td>${escapeHtml(item.category)} · ${escapeHtml(item.unit)}</td>
+      <td>${escapeHtml(`${formatQuantity(item.quantity)} ${item.unit}`)}</td>
+      <td>${escapeHtml(`${formatQuantity(item.minimumStock)} ${item.unit}`)}</td>
+      <td>${escapeHtml(currency.format(item.unitCost))}</td>
+      <td>${escapeHtml(currency.format(item.stockValue))}</td>
+      <td>${escapeHtml(item.status.replace(/-/g, ' '))}</td>
+      <td>${escapeHtml(formatUpdatedAt(item.updatedAt))}</td>
+    </tr>`).join('');
+  return `<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>StockMate inventory</title>
+        <style>
+          @page { size: landscape; margin: 14mm; }
+          body { color: #24211f; font: 12px Arial, sans-serif; }
+          h1 { margin: 0 0 6px; font-size: 24px; }
+          p { margin: 0 0 20px; color: #716961; }
+          table { width: 100%; border-collapse: collapse; }
+          th { padding: 10px 8px; background: #f3e7d8; color: #8d4b28; text-align: left; }
+          td { padding: 9px 8px; border-bottom: 1px solid #e8dfd5; vertical-align: top; }
+          tbody tr:nth-child(even) { background: #fcf8f2; }
+        </style>
+      </head>
+      <body>
+        <h1>StockMate inventory</h1>
+        <p>${items.length} item${items.length === 1 ? '' : 's'} · ${escapeHtml(new Date().toLocaleString())}</p>
+        <table>
+          <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </body>
+    </html>`;
+}
+
 function MetricCard({
   basis,
   label,
@@ -551,7 +957,9 @@ function MetricCard({
   const { palette } = useAppTheme();
   const styles = createStyles(palette);
   return (
-    <View style={[styles.metricCard, { flexBasis: basis }]}>
+    <View style={[styles.metricCard, styles[`metricSurface_${accent}`], { flexBasis: basis }]}>
+      <View pointerEvents="none" style={[styles.metricOrb, styles[`metricOrb_${accent}`]]} />
+      <View pointerEvents="none" style={styles.metricSheen} />
       <View style={styles.metricTop}>
         <Text style={styles.metricLabel}>{label}</Text>
         <View style={[styles.metricIcon, styles[`metricIcon_${accent}`]]}>
@@ -577,18 +985,37 @@ function TableCell({
   width,
   header = false,
   strong = false,
+  onPress,
+  selected = false,
 }: {
   label: string;
   unit?: string;
   width: number;
   header?: boolean;
   strong?: boolean;
+  onPress?: () => void;
+  selected?: boolean;
 }) {
   const { palette } = useAppTheme();
   const styles = createStyles(palette);
   return (
     <View style={[styles.cell, { width, flexGrow: width }]}>
-      {unit && !header ? (
+      {header && onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort by ${label.toLowerCase()}`}
+          accessibilityState={{ selected }}
+          onPress={onPress}
+          style={({ pressed }) => [styles.sortHeaderButton, pressed && styles.sortHeaderPressed]}
+        >
+          <Text style={[styles.tableHeaderText, selected && styles.tableHeaderTextSelected]}>{label}</Text>
+          <ArrowUpDown
+            size={13}
+            color={selected ? palette.dirtyOrange : palette.muted}
+            strokeWidth={2}
+          />
+        </Pressable>
+      ) : unit && !header ? (
         <Text style={styles.cellText}>
           <Text style={strong && styles.cellStrong}>{label}</Text>
           <Text style={styles.cellUnit}> {unit}</Text>
@@ -599,6 +1026,39 @@ function TableCell({
         </Text>
       )}
     </View>
+  );
+}
+
+function ToolbarButton({
+  icon: Icon,
+  label,
+  onPress,
+  busy = false,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  busy?: boolean;
+}) {
+  const { palette } = useAppTheme();
+  const styles = createStyles(palette);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.toolbarButton, pressed && styles.smallButtonPressed]}
+    >
+      {busy ? (
+        <LoadingAnimation size={16} />
+      ) : (
+        <>
+          <Icon size={16} color={palette.dirtyOrange} strokeWidth={2} />
+          <Text style={styles.toolbarButtonText}>{label}</Text>
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -731,39 +1191,56 @@ function Feedback({ text, danger = false }: { text: string; danger?: boolean }) 
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-  page: { gap: 18 },
+  page: { gap: 22 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   headingCopy: { flex: 1 },
-  title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
-  subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  overline: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.8, fontFamily: fontFamilies.semiBold, marginBottom: 8 },
+  title: { color: palette.ink, fontSize: 31, letterSpacing: -1.1, fontFamily: fontFamilies.bold },
+  subtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 7 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   metricCard: {
     flexGrow: 1,
     minWidth: 0,
-    padding: 16,
-    borderRadius: 16,
+    padding: 20,
+    borderRadius: 25,
     borderWidth: 1,
     borderColor: palette.line,
-    backgroundColor: palette.paper,
+    backgroundColor: palette.glassSurface,
+    shadowColor: palette.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 5,
   },
+  metricSurface_dirty: { borderBottomWidth: 3, borderBottomColor: palette.pumpkinOrange },
+  metricSurface_yellow: { borderBottomWidth: 3, borderBottomColor: palette.burntYellow },
+  metricSurface_orange: { borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange },
+  metricSurface_ink: { borderBottomWidth: 3, borderBottomColor: palette.ink },
+  metricOrb: { position: 'absolute', top: 10, right: 10, width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: palette.glassEdge, opacity: 0.42 },
+  metricOrb_dirty: { backgroundColor: palette.orangeSoft },
+  metricOrb_yellow: { backgroundColor: palette.yellowSoft },
+  metricOrb_orange: { backgroundColor: palette.accentSoft },
+  metricOrb_ink: { backgroundColor: palette.surfaceSubtle },
+  metricSheen: { position: 'absolute', top: 1, left: 18, right: 18, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
   metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   metricLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
-  metricIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  metricIcon: { width: 37, height: 37, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   metricIcon_dirty: { backgroundColor: palette.orangeSoft },
   metricIcon_yellow: { backgroundColor: palette.yellowSoft },
   metricIcon_orange: { backgroundColor: palette.orangeSoft },
   metricIcon_ink: { backgroundColor: palette.boneWhite },
-  metricValue: { color: palette.ink, fontSize: 27, fontFamily: fontFamilies.bold, marginTop: 14 },
-  metricDetail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 3 },
-  cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+  metricValue: { color: palette.ink, fontSize: 29, letterSpacing: -0.8, fontFamily: fontFamilies.bold, marginTop: 15 },
+  metricDetail: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 5 },
+  cardTitle: { color: palette.ink, fontSize: 17, letterSpacing: -0.3, fontFamily: fontFamilies.semiBold },
   cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-  inventoryCard: { backgroundColor: palette.paper, borderRadius: 16, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
-  listHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 19 },
-  filters: { gap: 10, paddingHorizontal: 19, paddingBottom: 15 },
-  search: { height: 50, borderRadius: 10, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 15, backgroundColor: palette.paper, color: palette.ink, fontSize: 14, fontFamily: fontFamilies.regular },
+  inventoryCard: { backgroundColor: palette.glassSurface, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, overflow: 'hidden', shadowColor: palette.ink, shadowOpacity: 0.14, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
+  listHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 22, backgroundColor: palette.glassSurface },
+  listHeadingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  filters: { gap: 12, paddingHorizontal: 22, paddingBottom: 18 },
+  search: { height: 52, borderRadius: 17, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 17, backgroundColor: palette.surfaceSubtle, color: palette.ink, fontSize: 13, fontFamily: fontFamilies.regular },
   statusFilters: { gap: 7, alignItems: 'center' },
-  statusFilter: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 99, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
-  statusFilterSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
+  statusFilter: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 99, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
+  statusFilterSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft, transform: [{ scale: 1.02 }] },
   statusFilterText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
   statusFilterTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
   loading: { minHeight: 170, justifyContent: 'center', alignItems: 'center', gap: 9 },
@@ -773,18 +1250,25 @@ function createStyles(palette: ThemeColors) {
   emptyTitle: { color: palette.ink, fontSize: 18, fontFamily: fontFamilies.semiBold },
   emptyHint: { maxWidth: 320, color: palette.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 5, marginBottom: 14 },
   tableScrollContent: { flexGrow: 1 },
-  table: { width: '100%', minWidth: 996, paddingHorizontal: 12 },
-  tableRow: { width: '100%', minHeight: 68, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: palette.line },
-  tableHeader: { minHeight: 44, borderTopWidth: 0 },
-  cell: { minHeight: 64, justifyContent: 'center', paddingHorizontal: 8 },
-  tableHeaderText: { color: palette.muted, fontSize: 10, letterSpacing: 0.6, fontFamily: fontFamilies.semiBold },
+  table: { width: '100%', minWidth: 1128, paddingHorizontal: 12, paddingBottom: 8 },
+  tableRow: { width: '100%', minHeight: 74, flexDirection: 'row', alignItems: 'center', marginTop: 8, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 18, backgroundColor: palette.glassSurface },
+  tableRowAlternate: { backgroundColor: palette.surfaceSubtle },
+  tableHeader: { position: 'relative', minHeight: 60, marginTop: 0, borderRadius: 17, backgroundColor: palette.accentSoft, overflow: 'hidden' },
+  tableHeaderSheen: { position: 'absolute', top: 1, left: 18, right: 18, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight, zIndex: 1 },
+  cell: { minHeight: 68, justifyContent: 'center', paddingHorizontal: 9 },
+  tableHeaderText: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1, fontFamily: fontFamilies.semiBold },
+  tableHeaderTextSelected: { color: palette.pumpkinOrange },
+  sortHeaderButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sortHeaderPressed: { opacity: 0.7 },
   cellText: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.regular },
   cellStrong: { color: palette.ink, fontFamily: fontFamilies.semiBold },
   cellUnit: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular },
-  itemCell: { paddingLeft: 2 },
+  itemCell: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 10 },
+  itemMark: { width: 38, height: 38, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.orangeSoft, shadowColor: palette.dirtyOrange, shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  itemCopy: { flex: 1, minWidth: 0 },
   itemName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
   itemSub: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-  statusBadge: { alignSelf: 'flex-start', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 5 },
+  statusBadge: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 11, paddingVertical: 7 },
   statusIn: { backgroundColor: palette.statusInBackground },
   statusLow: { backgroundColor: palette.statusLowBackground },
   statusOut: { backgroundColor: palette.statusOutBackground },
@@ -793,24 +1277,43 @@ function createStyles(palette: ThemeColors) {
   statusTextLow: { color: palette.statusLowText },
   statusTextOut: { color: palette.statusOutText },
   actionCell: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  smallButton: { minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, borderRadius: 8, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
-  smallButtonIn: { borderColor: palette.statusInText, backgroundColor: palette.statusInBackground },
-  smallButtonOut: { borderColor: palette.statusOutText, backgroundColor: palette.statusOutBackground },
-  smallButtonPressed: { backgroundColor: palette.surfaceSubtle },
+  smallButton: { minHeight: 42, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  smallButtonIn: { borderColor: palette.burntYellow, backgroundColor: palette.yellowSoft },
+  smallButtonOut: { borderColor: palette.statusOutText, backgroundColor: palette.dangerSoft },
+  smallButtonPressed: { backgroundColor: palette.accentSoft, transform: [{ scale: 0.97 }] },
   smallButtonText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
   smallButtonTextIn: { color: palette.statusInText },
   smallButtonTextOut: { color: palette.statusOutText },
-  primaryButton: { minHeight: 54, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center', borderRadius: 11, backgroundColor: palette.pumpkinOrange },
-  primaryButtonPressed: { opacity: 0.86 },
+  primaryButton: { minHeight: 52, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center', borderRadius: 17, borderWidth: 1, borderColor: palette.glassEdge, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.34, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  primaryButtonPressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   primaryButtonText: { color: '#fff', fontSize: 14, fontFamily: fontFamilies.semiBold },
+  toolbarButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 15, borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  toolbarButtonText: { color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
+  fullscreenPanel: { flex: 1, paddingHorizontal: 18, paddingTop: 12, backgroundColor: palette.background },
+  fullscreenHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
+  fullscreenHeadingCopy: { flex: 1 },
+  fullscreenTitle: { color: palette.ink, fontSize: 27, letterSpacing: -0.8, fontFamily: fontFamilies.bold },
+  closeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
+  fullscreenActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9, marginBottom: 12 },
+  fullscreenTable: { flex: 1, minHeight: 0 },
+  fullscreenTableContent: { flexGrow: 1, paddingBottom: 18 },
+  sortMenuCard: { width: '100%', maxWidth: 430, alignSelf: 'center', padding: 18, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
+  sortMenuEyebrow: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.7, fontFamily: fontFamilies.semiBold },
+  sortMenuTitle: { color: palette.ink, fontSize: 21, fontFamily: fontFamilies.bold, marginTop: 4, marginBottom: 10 },
+  sortOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 12, borderRadius: 15 },
+  sortOptionSelected: { backgroundColor: palette.accentSoft },
+  sortOptionCopy: { flex: 1 },
+  sortOptionLabel: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.semiBold },
+  sortOptionLabelSelected: { color: palette.dirtyOrange },
+  sortOptionDetail: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 3 },
   modalBackdrop: { flex: 1, justifyContent: 'center', backgroundColor: palette.overlay, padding: 16 },
   modalScroll: { flexGrow: 1, justifyContent: 'center' },
-  modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 22, borderRadius: 20, backgroundColor: palette.paper },
+  modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 24, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
   modalTitle: { color: palette.ink, fontSize: 22, fontFamily: fontFamilies.bold },
   modalSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 18 },
   modalField: { flex: 1, minWidth: 0, marginBottom: 12 },
   modalFieldLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-  modalInput: { minHeight: 50, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, color: palette.ink, backgroundColor: palette.paper, fontSize: 13, fontFamily: fontFamilies.regular },
+  modalInput: { minHeight: 52, borderWidth: 1, borderColor: palette.line, borderRadius: 15, paddingHorizontal: 15, color: palette.ink, backgroundColor: palette.surfaceSubtle, fontSize: 13, fontFamily: fontFamilies.regular },
   unitSelector: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, backgroundColor: palette.paper },
   unitSelectorText: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.regular },
   unitPlaceholder: { color: palette.muted },

@@ -40,6 +40,8 @@ export function AuthScreen() {
 
           {!compact && !recovery ? (
             <View style={styles.hero}>
+              <View pointerEvents="none" style={styles.heroOrb} />
+              <View pointerEvents="none" style={styles.heroSheen} />
               <View style={styles.heroCopy}>
                 <View style={styles.pill}>
                   <View style={styles.pillDot} />
@@ -61,6 +63,7 @@ export function AuthScreen() {
           ) : null}
 
           <View style={styles.card}>
+            <View pointerEvents="none" style={styles.cardSheen} />
             <View style={styles.intro}>
               <Text style={styles.eyebrow}>
                 {form.recoveryStep ? 'ACCOUNT RECOVERY' : form.mode === 'register' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}
@@ -351,47 +354,57 @@ function Field({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.boneWhite },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 28, paddingHorizontal: 20 },
-  compactScrollContent: { paddingVertical: 12 },
-  container: { width: '100%', maxWidth: 460, alignSelf: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  brandIcon: { width: 44, height: 44, borderRadius: 13 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 32, paddingHorizontal: 22 },
+  compactScrollContent: { paddingVertical: 16 },
+  container: { width: '100%', maxWidth: 500, alignSelf: 'center' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 23, paddingHorizontal: 3 },
+  brandIcon: { width: 48, height: 48, borderRadius: 16 },
   brand: { color: colors.ink, fontSize: 17, fontFamily: fontFamilies.bold },
   brandTagline: { color: colors.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 1 },
   hero: {
     overflow: 'hidden',
     flexDirection: 'row',
-    minHeight: 174,
-    backgroundColor: colors.pumpkinOrange,
-    borderRadius: 22,
-    padding: 21,
-    marginBottom: 15,
+    minHeight: 188,
+    backgroundColor: colors.ink,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    padding: 24,
+    marginBottom: 18,
+    position: 'relative',
+    shadowColor: colors.ink,
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 11 },
+    elevation: 5,
   },
+  heroOrb: { position: 'absolute', top: -78, right: -34, width: 184, height: 184, borderRadius: 92, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', backgroundColor: 'rgba(248,111,11,0.16)' },
+  heroSheen: { position: 'absolute', top: 1, left: 20, right: 20, height: 1, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.55)' },
   heroCopy: { flex: 1, justifyContent: 'center', paddingRight: 4, zIndex: 1 },
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(220,173,12,0.2)',
     borderRadius: 99,
     paddingVertical: 6,
     paddingHorizontal: 9,
     marginBottom: 12,
   },
-  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.ink },
-  pillText: { color: colors.ink, fontSize: 8, letterSpacing: 0.6, fontFamily: fontFamilies.bold },
-  heroTitle: { maxWidth: 220, color: colors.ink, fontSize: 20, lineHeight: 27, fontFamily: fontFamilies.bold },
+  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.burntYellow },
+  pillText: { color: colors.burntYellow, fontSize: 8, letterSpacing: 0.8, fontFamily: fontFamilies.bold },
+  heroTitle: { maxWidth: 240, color: colors.paper, fontSize: 21, lineHeight: 28, fontFamily: fontFamilies.bold },
   heroSubtitle: {
     maxWidth: 230,
-    color: 'rgba(33,29,26,0.78)',
+    color: 'rgba(237,237,239,0.72)',
     fontSize: 11,
     lineHeight: 17,
     fontFamily: fontFamilies.medium,
     marginTop: 5,
   },
-  heroArt: { width: 78, justifyContent: 'center', alignItems: 'center', marginLeft: -4 },
-  heroIcon: { width: 76, height: 76, borderRadius: 22 },
+  heroArt: { width: 88, justifyContent: 'center', alignItems: 'center', marginLeft: -4 },
+  heroIcon: { width: 76, height: 76, borderRadius: 25, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   artLabel: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -400,7 +413,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 8,
     backgroundColor: colors.paper,
-    marginTop: 8,
+    marginTop: 10,
   },
   artDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#43885a' },
   artLabelText: { color: colors.ink, fontSize: 8, fontFamily: fontFamilies.medium },
@@ -408,14 +421,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
     borderColor: '#e5e0d9',
     borderWidth: 1,
-    borderRadius: 22,
-    padding: 22,
+    borderRadius: 28,
+    position: 'relative',
+    overflow: 'hidden',
+    padding: 25,
     shadowColor: colors.ink,
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 5,
   },
+  cardSheen: { position: 'absolute', top: 1, left: 20, right: 20, height: 1, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.9)' },
   intro: { marginBottom: 19 },
   eyebrow: {
     color: colors.dirtyOrange,
@@ -427,7 +443,7 @@ const styles = StyleSheet.create({
   description: { color: colors.muted, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.regular, marginTop: 4 },
   notice: {
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 15,
     backgroundColor: '#fff3de',
     borderColor: '#f0d398',
     borderWidth: 1,
@@ -455,7 +471,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0fff3',
     borderColor: '#b8dfc0',
     borderWidth: 1,
-    borderRadius: 9,
+    borderRadius: 14,
     padding: 10,
     fontSize: 11,
     lineHeight: 17,
@@ -464,12 +480,12 @@ const styles = StyleSheet.create({
   },
   label: { color: colors.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 7 },
   input: {
-    minHeight: 47,
-    paddingHorizontal: 13,
+    minHeight: 52,
+    paddingHorizontal: 15,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 10,
-    backgroundColor: '#fff',
+    borderRadius: 15,
+    backgroundColor: '#f8f6f2',
     color: colors.ink,
     fontSize: 13,
     fontFamily: fontFamilies.regular,
@@ -490,7 +506,7 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 12, lineHeight: 18, marginBottom: 12, fontFamily: fontFamilies.medium },
   submit: {
     minHeight: 49,
-    borderRadius: 11,
+    borderRadius: 16,
     backgroundColor: colors.pumpkinOrange,
     alignItems: 'center',
     justifyContent: 'center',

@@ -26,6 +26,10 @@ export type ThemeColors = typeof colors & {
   statusOutBackground: string;
   statusOutText: string;
   overlay: string;
+  glassSurface: string;
+  glassEdge: string;
+  glassHighlight: string;
+  glassTint: string;
 };
 
 const lightTheme: ThemeColors = {
@@ -43,6 +47,10 @@ const lightTheme: ThemeColors = {
   statusOutBackground: '#fbe8e5',
   statusOutText: '#af4c40',
   overlay: 'rgba(33, 29, 26, 0.58)',
+  glassSurface: 'rgba(255, 254, 250, 0.76)',
+  glassEdge: 'rgba(255, 255, 255, 0.88)',
+  glassHighlight: 'rgba(255, 255, 255, 0.62)',
+  glassTint: 'rgba(248, 111, 11, 0.13)',
 };
 
 const darkTheme: ThemeColors = {
@@ -66,6 +74,10 @@ const darkTheme: ThemeColors = {
   statusOutBackground: '#482321',
   statusOutText: '#ff9d93',
   overlay: 'rgba(0, 0, 0, 0.72)',
+  glassSurface: 'rgba(48, 43, 39, 0.78)',
+  glassEdge: 'rgba(255, 255, 255, 0.14)',
+  glassHighlight: 'rgba(255, 255, 255, 0.1)',
+  glassTint: 'rgba(248, 111, 11, 0.2)',
 };
 
 export function getThemeColors(mode: ThemeMode): ThemeColors {

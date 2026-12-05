@@ -146,8 +146,9 @@ export function UserManagement({ accessToken, role, currentUserId }: Props) {
     <View style={styles.page}>
       <View style={styles.headingRow}>
         <View style={styles.headingCopy}>
-          <Text style={styles.title}>User management</Text>
-          <Text style={styles.subtitle}>Manage who can access your café inventory.</Text>
+          <Text style={styles.overline}>YOUR WORKSPACE / PEOPLE</Text>
+          <Text style={styles.title}>The people behind the stock.</Text>
+          <Text style={styles.subtitle}>Keep the right people close to your workspace.</Text>
         </View>
       </View>
 
@@ -390,28 +391,29 @@ function RowAction({
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-  page: { gap: 18 },
+  page: { gap: 22 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   headingCopy: { flex: 1 },
   loading: { minHeight: 140, justifyContent: 'center', alignItems: 'center' },
-  title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
-  subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
-  card: { padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  overline: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.8, fontFamily: fontFamilies.semiBold, marginBottom: 8 },
+  title: { color: palette.ink, fontSize: 31, letterSpacing: -1.1, fontFamily: fontFamilies.bold },
+  subtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 7 },
+  card: { padding: 22, borderRadius: 27, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 26, shadowOffset: { width: 0, height: 11 }, elevation: 5 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+  cardTitle: { color: palette.ink, fontSize: 17, letterSpacing: -0.3, fontFamily: fontFamilies.semiBold },
   cardSubtitle: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 4, marginBottom: 14 },
-  userRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: palette.line },
+  userRow: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
   userRowNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   userIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   userControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   userControlsNarrow: { width: '100%', justifyContent: 'space-between' },
-  avatar: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
+  avatar: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
   avatarText: { color: palette.dirtyOrange, fontSize: 15, fontFamily: fontFamilies.bold },
   userDetails: { flex: 1, minWidth: 0 },
   userName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
   userEmail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 3 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
-  rowAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  rowAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
   rowActionDestructive: { borderColor: palette.danger, backgroundColor: palette.paper },
   rowActionPressed: { opacity: 0.75 },
   rowActionText: { color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
@@ -419,12 +421,12 @@ function createStyles(palette: ThemeColors) {
   disabledButton: { opacity: 0.45 },
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
   modalScroll: { flexGrow: 1, justifyContent: 'center' },
-  modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+  modalCard: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 24, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
   modalTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.bold },
   modalSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 19, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 15 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 9, marginTop: 14 },
   removeConfirmButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17, borderRadius: 10, backgroundColor: palette.danger },
-  roleBadge: { backgroundColor: palette.yellowSoft, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6 },
+  roleBadge: { backgroundColor: palette.yellowSoft, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 7 },
   superadminBadge: { backgroundColor: palette.orangeSoft },
   roleText: { color: palette.statusInText, fontSize: 10, letterSpacing: 0.4, fontFamily: fontFamilies.bold },
   superadminText: { color: palette.statusLowText },
@@ -432,9 +434,9 @@ function createStyles(palette: ThemeColors) {
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   field: { flexGrow: 1, flexBasis: 230, marginBottom: 4 },
   label: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-  input: { height: 50, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 13, color: palette.ink, backgroundColor: palette.paper, fontSize: 12, fontFamily: fontFamilies.regular },
-  submitButton: { minHeight: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 19, borderRadius: 12, backgroundColor: palette.pumpkinOrange },
-  submitPressed: { opacity: 0.86 },
+  input: { height: 52, borderWidth: 1, borderColor: palette.line, borderRadius: 15, paddingHorizontal: 15, color: palette.ink, backgroundColor: palette.surfaceSubtle, fontSize: 12, fontFamily: fontFamilies.regular },
+  submitButton: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.glassEdge, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.32, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  submitPressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   submitText: { color: '#fff', fontSize: 12, fontFamily: fontFamilies.semiBold },
   permissionNote: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 14, padding: 14, backgroundColor: palette.yellowSoft },
   permissionIcon: { width: 22, height: 22, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 8, backgroundColor: palette.burntYellow, color: '#211d1a', fontFamily: fontFamilies.bold },

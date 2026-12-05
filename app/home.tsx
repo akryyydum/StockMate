@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Animated,
+  Easing,
   Image,
   Modal,
   Platform,
@@ -283,6 +284,8 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.app, !isDesktop && styles.mobileApp]}>
+      <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbGold]} />
+      <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbOrange]} />
       {isDesktop ? (
         <Animated.View style={[styles.sidebarFrame, { width: sidebarWidth }]}>
           <Sidebar
@@ -709,7 +712,11 @@ function MobileTabButton({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.mobileTab, pressed && styles.navPressed]}
+      style={({ pressed }) => [
+        styles.mobileTab,
+        selected && styles.mobileTabSelected,
+        pressed && styles.navPressed,
+      ]}
     >
       <Icon
         size={20}
@@ -727,7 +734,8 @@ function PageTransition({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 240,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     animation.start();
@@ -737,7 +745,10 @@ function PageTransition({ children }: { children: React.ReactNode }) {
     <Animated.View
       style={{
         opacity: progress,
-        transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [7, 0] }) }],
+        transform: [
+          { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+          { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.99, 1] }) },
+        ],
       }}
     >
       {children}
@@ -768,6 +779,7 @@ function Sidebar({
   const styles = createStyles(palette);
   return (
     <View style={[styles.sidebar, collapsed && styles.sidebarCollapsed]}>
+      <View pointerEvents="none" style={styles.sidebarSheen} />
       <View style={[styles.sidebarBrandRow, collapsed && styles.sidebarBrandRowCollapsed]}>
         {!collapsed ? <Brand /> : null}
         <Pressable
@@ -812,10 +824,10 @@ function Sidebar({
             <View style={styles.profileCopy}>
               <Text numberOfLines={1} style={styles.profileName}>{user.name}</Text>
               <Text style={styles.profileRole}>{user.role === 'superadmin' ? 'SUPERADMIN' : 'ADMIN'}</Text>
+              <Text numberOfLines={1} style={styles.profileEmail}>{user.email}</Text>
             </View>
           ) : null}
         </View>
-        {!collapsed ? <Text numberOfLines={1} style={styles.profileEmail}>{user.email}</Text> : null}
         {user.role === 'superadmin' ? (
           <Pressable
             accessibilityRole="button"
@@ -846,7 +858,7 @@ function Sidebar({
         >
           {busy ? <LoadingAnimation size={18} /> : (
             <View style={styles.logoutContent}>
-              <LogOut size={15} color={palette.muted} strokeWidth={1.9} />
+              <LogOut size={15} color={palette.danger} strokeWidth={1.9} />
               {!collapsed ? <Text style={styles.logoutText}>Sign out</Text> : null}
             </View>
           )}
@@ -886,7 +898,7 @@ function NavButton({
     >
       <Icon
         size={18}
-        color={selected ? palette.pumpkinOrange : palette.muted}
+        color={selected ? palette.dirtyOrange : palette.muted}
         strokeWidth={selected ? 2.2 : 1.8}
       />
       {!collapsed ? (
@@ -1028,72 +1040,85 @@ function PrimaryButton({
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-    app: { flex: 1, flexDirection: 'row', backgroundColor: palette.paper },
+    app: { flex: 1, flexDirection: 'row', position: 'relative', backgroundColor: palette.background },
+    ambientOrb: { position: 'absolute', borderRadius: 999, opacity: 0.1 },
+    ambientOrbGold: { width: 400, height: 400, top: -190, left: '28%', backgroundColor: palette.burntYellow },
+    ambientOrbOrange: { width: 360, height: 360, right: -210, bottom: -180, backgroundColor: palette.pumpkinOrange },
     mobileApp: { flexDirection: 'column' },
     sidebarFrame: { height: '100%', flexShrink: 0, overflow: 'hidden' },
     sidebar: {
       width: '100%',
       flex: 1,
-      paddingHorizontal: 17,
-      paddingTop: 22,
-      paddingBottom: 15,
-      backgroundColor: palette.paper,
-      borderRightWidth: 1,
-      borderRightColor: palette.line,
+      margin: 12,
+      paddingHorizontal: 16,
+      paddingTop: 20,
+      paddingBottom: 16,
+      borderRadius: 28,
+      overflow: 'hidden',
+      backgroundColor: palette.glassSurface,
+      borderWidth: 1,
+      borderColor: palette.glassEdge,
+      shadowColor: palette.ink,
+      shadowOpacity: 0.16,
+      shadowRadius: 34,
+      shadowOffset: { width: 0, height: 14 },
+      elevation: 8,
     },
+    sidebarSheen: { position: 'absolute', top: 1, left: 18, right: 18, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
     sidebarCollapsed: { paddingHorizontal: 9 },
-    sidebarBrandRow: { minHeight: 46, flexDirection: 'row', alignItems: 'flex-start', marginBottom: 30 },
+    sidebarBrandRow: { minHeight: 46, flexDirection: 'row', alignItems: 'flex-start', marginBottom: 38 },
     sidebarBrandRowCollapsed: { justifyContent: 'center' },
-    collapseButton: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: palette.surfaceSubtle },
+    collapseButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.surfaceSubtle },
     brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
     brandCompact: { marginBottom: 0 },
     brandIcon: { width: 37, height: 37, borderRadius: 13 },
     brandName: { color: palette.ink, fontSize: 17, fontFamily: fontFamilies.bold },
     brandTagline: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 1 },
-    navCaption: { color: palette.muted, fontSize: 10, letterSpacing: 1.1, fontFamily: fontFamilies.semiBold, marginBottom: 9, paddingHorizontal: 10 },
-    navButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, borderRadius: 10, marginBottom: 4, overflow: 'hidden' },
+    navCaption: { color: palette.muted, fontSize: 9, letterSpacing: 1.6, fontFamily: fontFamilies.semiBold, marginBottom: 12, paddingHorizontal: 12 },
+    navButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, borderRadius: 17, borderWidth: 1, borderColor: 'transparent', marginBottom: 5, overflow: 'hidden' },
     collapsedNavButton: { justifyContent: 'center', paddingHorizontal: 0 },
-    navSelected: { backgroundColor: palette.accentSoft },
-    navPressed: { opacity: 0.78 },
+    navSelected: { backgroundColor: palette.glassSurface, borderWidth: 1, borderColor: palette.glassEdge, shadowColor: palette.pumpkinOrange, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+    navPressed: { opacity: 0.78, transform: [{ scale: 0.985 }] },
     navText: { flex: 1, color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
     navTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
-    navIndicator: { width: 3, height: 24, borderRadius: 2, position: 'absolute', right: 0, backgroundColor: palette.pumpkinOrange },
-    sidebarBottom: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 15 },
-    sidebarProfile: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    profileAvatar: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
+    navIndicator: { width: 5, height: 25, borderRadius: 3, position: 'absolute', left: 0, backgroundColor: palette.burntYellow },
+    sidebarBottom: { marginTop: 'auto', paddingTop: 12 },
+    sidebarProfile: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11, borderRadius: 18, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
+    profileAvatar: { width: 40, height: 40, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.yellowSoft },
     profileAvatarText: { color: palette.dirtyOrange, fontSize: 15, fontFamily: fontFamilies.bold },
     profileCopy: { flex: 1 },
     profileName: { color: palette.ink, fontSize: 14, fontFamily: fontFamilies.semiBold },
     profileRole: { color: palette.muted, fontSize: 10, letterSpacing: 0.6, fontFamily: fontFamilies.medium, marginTop: 4 },
-    profileEmail: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 10, paddingLeft: 47 },
-    settingsButton: { minHeight: 44, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
-    logoutButton: { minHeight: 44, justifyContent: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 8 },
+    profileEmail: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 3 },
+    settingsButton: { minHeight: 46, justifyContent: 'center', marginTop: 9, paddingHorizontal: 12, borderRadius: 15, backgroundColor: palette.surfaceSubtle },
+    logoutButton: { minHeight: 46, justifyContent: 'center', marginTop: 5, paddingHorizontal: 12, borderRadius: 15, backgroundColor: palette.dangerSoft },
     collapsedLogoutButton: { alignItems: 'center', paddingHorizontal: 0 },
     logoutPressed: { backgroundColor: palette.surfaceSubtle },
     logoutContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    logoutText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+    logoutText: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
     main: { flex: 1, minWidth: 0, backgroundColor: palette.background },
-    topbar: { minHeight: 84, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 28, borderBottomWidth: 1, borderBottomColor: palette.line, backgroundColor: palette.paper },
-    topbarTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
+    topbar: { minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 32, backgroundColor: 'transparent' },
+    topbarTitle: { color: palette.ink, fontSize: 18, letterSpacing: -0.4, fontFamily: fontFamilies.semiBold },
     topbarActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     mobileTopbarBrand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     mobileTopbarLogo: { width: 34, height: 34, borderRadius: 10 },
-    themeToggle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
+    themeToggle: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
     themeToggleIcon: { color: palette.dirtyOrange, fontSize: 21, lineHeight: 26 },
     contentScroll: { flex: 1 },
-    content: { width: '100%', alignSelf: 'stretch', padding: 24, gap: 20 },
+    content: { width: '100%', maxWidth: 1480, alignSelf: 'center', paddingHorizontal: 32, paddingTop: 15, paddingBottom: 28, gap: 20 },
     footer: { color: palette.muted, fontSize: 10, textAlign: 'center', fontFamily: fontFamilies.regular, marginTop: 2 },
-    mobileBottomNav: { minHeight: 64, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: palette.line, backgroundColor: palette.paper },
-    mobileTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 7 },
-    mobileTabLabel: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
+    mobileBottomNav: { minHeight: 66, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 5, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 24, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 9 }, elevation: 10 },
+    mobileTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 5, borderRadius: 18 },
+    mobileTabSelected: { backgroundColor: palette.accentSoft },
+    mobileTabLabel: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
     mobileTabLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
-    mobileTabIndicator: { position: 'absolute', top: 0, width: 28, height: 2, borderRadius: 2, backgroundColor: palette.pumpkinOrange },
+    mobileTabIndicator: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: palette.pumpkinOrange },
     mobileMenuBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(33, 29, 26, 0.42)' },
     menuDismiss: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-    mobileMenuPanel: { width: '100%', paddingTop: 20, paddingBottom: 24, paddingHorizontal: 20, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper, elevation: 12, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: -5 } },
+    mobileMenuPanel: { width: '100%', paddingTop: 22, paddingBottom: 26, paddingHorizontal: 20, borderTopLeftRadius: 30, borderTopRightRadius: 30, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, elevation: 14, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 22, shadowOffset: { width: 0, height: -8 } },
     mobileMenuHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
     mobileAccountIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-    mobileMenuClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
+    mobileMenuClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: palette.surfaceSubtle },
     mobileMenuActions: { gap: 6, borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 10 },
     mobileMenuAction: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 10, borderRadius: 10 },
     mobileSignOut: { backgroundColor: palette.dangerSoft },
@@ -1102,14 +1127,14 @@ function createStyles(palette: ThemeColors) {
     mobileMenuEmail: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular, marginTop: 2 },
     settingsBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: palette.overlay },
     settingsScroll: { flexGrow: 1, justifyContent: 'center' },
-    settingsCard: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 22, borderWidth: 1, borderColor: palette.line, borderRadius: 20, backgroundColor: palette.paper },
+    settingsCard: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 24, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 28, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
     settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22 },
     settingsTitleGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 11 },
     settingsHeaderCopy: { flex: 1, minWidth: 0 },
     settingsTitleIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.orangeSoft },
     settingsTitle: { flexShrink: 1, color: palette.ink, fontSize: 20, fontFamily: fontFamilies.semiBold },
     settingsSubtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 3 },
-    settingsClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: palette.surfaceSubtle },
+    settingsClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: palette.surfaceSubtle },
     settingsSection: { gap: 8, marginBottom: 18 },
     settingsLabel: { color: palette.muted, fontSize: 12, letterSpacing: 0.8, fontFamily: fontFamilies.semiBold },
     settingsDescription: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginBottom: 4 },
@@ -1136,14 +1161,14 @@ function createStyles(palette: ThemeColors) {
     settingsError: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium },
     settingsRetry: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
     settingsActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 22 },
-    settingsCancel: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 10, borderWidth: 1, borderColor: palette.line },
+    settingsCancel: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 15, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
     settingsCancelText: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
-    settingsSave: { minHeight: 52, minWidth: 140, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18, borderRadius: 10, backgroundColor: palette.pumpkinOrange },
+    settingsSave: { minHeight: 52, minWidth: 140, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18, borderRadius: 17, backgroundColor: palette.pumpkinOrange, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
     settingsSaveDisabled: { opacity: 0.5 },
     settingsSaveText: { color: '#fff', fontSize: 13, fontFamily: fontFamilies.semiBold },
     gatePage: { flex: 1, backgroundColor: palette.background },
     gateScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
-    gateCard: { width: '100%', maxWidth: 500, alignSelf: 'center', padding: 25, borderWidth: 1, borderColor: palette.line, borderRadius: 22, backgroundColor: palette.paper },
+    gateCard: { width: '100%', maxWidth: 500, alignSelf: 'center', padding: 28, borderWidth: 1, borderColor: palette.line, borderRadius: 30, backgroundColor: palette.paper, shadowColor: palette.ink, shadowOpacity: 0.08, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
     gatePill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 99, backgroundColor: palette.yellowSoft },
     gatePillDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.dirtyOrange },
     gatePillText: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 0.8, fontFamily: fontFamilies.bold },
@@ -1151,10 +1176,10 @@ function createStyles(palette: ThemeColors) {
     gateDescription: { color: palette.muted, fontSize: 13, lineHeight: 21, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 16 },
     field: { marginBottom: 12 },
     fieldLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-    input: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+    input: { height: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: palette.line, borderRadius: 15, backgroundColor: palette.surfaceSubtle, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
     error: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium, marginBottom: 10 },
-    primaryButton: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.pumpkinOrange },
-    primaryButtonPressed: { opacity: 0.85 },
+    primaryButton: { minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 17, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.27, shadowRadius: 16, shadowOffset: { width: 0, height: 7 }, elevation: 5 },
+    primaryButtonPressed: { opacity: 0.9, transform: [{ scale: 0.985 }, { translateY: 1 }] },
     primaryButtonText: { color: '#fff', fontSize: 12, fontFamily: fontFamilies.semiBold },
     gateHint: { color: palette.muted, fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.regular, marginTop: 12 },
   });

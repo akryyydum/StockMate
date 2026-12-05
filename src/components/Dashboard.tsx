@@ -110,8 +110,9 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
     <View style={styles.page}>
       <View style={styles.headingRow}>
         <View style={styles.headingCopy}>
-          <Text style={styles.title}>Dashboard</Text>
-          <Text style={styles.subtitle}>Your café inventory and team activity at a glance.</Text>
+          <Text style={styles.overline}>YOUR WORKSPACE / OVERVIEW</Text>
+          <Text style={styles.title}>A clearer stock picture.</Text>
+          <Text style={styles.subtitle}>The numbers that keep your day moving, all in one place.</Text>
         </View>
         <View style={styles.headingActions}>
           <Pressable
@@ -124,7 +125,7 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
               ? <LoadingAnimation size={18} />
               : (
                 <View style={styles.refreshContent}>
-                  <RefreshCw size={13} color={palette.dirtyOrange} strokeWidth={1.9} />
+                  <RefreshCw size={13} color={palette.paper} strokeWidth={1.9} />
                   <Text style={styles.refreshText}>Refresh</Text>
                 </View>
               )}
@@ -145,10 +146,12 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
             <Metric basis={metricBasis} label="Stock value" value={currency.format(summary.stockValue)} hint="Current value at cost" accent="orange" icon={CircleDollarSign} />
             <Metric basis={metricBasis} label="Total items" value={String(summary.totalItems)} hint={`${summary.newItemsThisWeek} added this week`} accent="yellow" icon={Boxes} />
             <Metric basis={metricBasis} label="Stock movements today" value={String(summary.movementsToday)} hint={`${summary.stockInsToday} in · ${summary.stockOutsToday} out`} accent="neutral" icon={ArrowLeftRight} />
-            <Metric basis={metricBasis} label="In stock" value={String(summary.inStockItems)} hint={`${total ? Math.round((summary.inStockItems / total) * 100) : 0}% of tracked items`} accent="yellow" icon={BadgeCheck} />
+            <Metric basis={metricBasis} label="In stock" value={String(summary.inStockItems)} hint={`${total ? Math.round((summary.inStockItems / total) * 100) : 0}% of tracked items`} accent="warning" icon={BadgeCheck} />
           </View>
 
           <View style={styles.movementCard}>
+            <View pointerEvents="none" style={styles.movementOrb} />
+            <View pointerEvents="none" style={styles.movementSheen} />
             <View style={[styles.activityHeader, isNarrow && styles.activityHeaderNarrow]}>
               <View>
                 <Text style={styles.cardTitle}>Stock movement</Text>
@@ -380,7 +383,12 @@ function Metric({
   const { palette } = useAppTheme();
   const styles = createStyles(palette);
   return (
-    <View style={[styles.metricCard, { flexBasis: basis }]}>
+    <View style={[styles.metricCard, styles[`metricSurface_${accent}`], { flexBasis: basis }]}>
+      <View
+        pointerEvents="none"
+        style={[styles.metricOrb, styles[`metricOrb_${accent}`]]}
+      />
+      <View pointerEvents="none" style={styles.metricSheen} />
       <View style={styles.metricTop}>
         <Text style={styles.metricLabel}>{label}</Text>
         <View style={[styles.metricIcon, styles[`accent_${accent}`]]}>
@@ -506,51 +514,64 @@ function formatTime(value: string, compact = false) {
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-    page: { gap: 18 },
+    page: { gap: 22 },
     headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     headingCopy: { flex: 1 },
     headingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    title: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold },
-    subtitle: { color: palette.muted, fontSize: 14, fontFamily: fontFamilies.regular, marginTop: 4 },
-    refreshButton: { minHeight: 50, minWidth: 108, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 11, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    overline: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.8, fontFamily: fontFamilies.semiBold, marginBottom: 8 },
+    title: { color: palette.ink, fontSize: 31, letterSpacing: -1.1, fontFamily: fontFamilies.bold },
+    subtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 7 },
+    refreshButton: { minHeight: 48, minWidth: 108, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 17, borderWidth: 1, borderColor: palette.ink, backgroundColor: palette.ink, shadowColor: palette.ink, shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
     refreshContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    refreshText: { color: palette.dirtyOrange, fontSize: 13, fontFamily: fontFamilies.semiBold },
-    pressed: { opacity: 0.75 },
+    refreshText: { color: palette.paper, fontSize: 13, fontFamily: fontFamilies.semiBold },
+    pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
     error: { color: palette.danger, fontSize: 13, fontFamily: fontFamilies.medium },
     loading: { minHeight: 150, justifyContent: 'center', alignItems: 'center', gap: 10 },
     hint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular },
-    metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    metricCard: { flexGrow: 1, minWidth: 0, minHeight: 140, overflow: 'hidden', padding: 18, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+    metricCard: { position: 'relative', flexGrow: 1, minWidth: 0, minHeight: 152, overflow: 'hidden', padding: 21, borderRadius: 25, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    metricSurface_orange: { borderBottomWidth: 3, borderBottomColor: palette.pumpkinOrange },
+    metricSurface_yellow: { borderBottomWidth: 3, borderBottomColor: palette.burntYellow },
+    metricSurface_warning: { borderBottomWidth: 3, borderBottomColor: palette.statusOutText },
+    metricSurface_neutral: { borderBottomWidth: 3, borderBottomColor: palette.ink },
+    metricOrb: { position: 'absolute', top: 10, right: 10, width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: palette.glassEdge, opacity: 0.42 },
+    metricOrb_orange: { backgroundColor: palette.orangeSoft },
+    metricOrb_yellow: { backgroundColor: palette.yellowSoft },
+    metricOrb_warning: { backgroundColor: palette.dangerSoft },
+    metricOrb_neutral: { backgroundColor: palette.surfaceSubtle },
+    metricSheen: { position: 'absolute', top: 1, left: 18, right: 18, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
     metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 34 },
-    metricIcon: { width: 32, height: 32, flexShrink: 0, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    metricIcon: { width: 37, height: 37, flexShrink: 0, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
     accent_orange: { backgroundColor: palette.pumpkinOrange },
     accent_yellow: { backgroundColor: palette.burntYellow },
     accent_warning: { backgroundColor: palette.statusLowText },
     accent_neutral: { backgroundColor: palette.muted },
-    metricLabel: { flex: 1, minWidth: 0, color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
-    metricValue: { color: palette.ink, fontSize: 28, fontFamily: fontFamilies.bold, marginTop: 6 },
-    metricHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-    contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 },
-    statusCard: { flexGrow: 1, flexBasis: 280, padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
-    activityCard: { flexGrow: 2, flexBasis: 460, minWidth: 0, padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    metricLabel: { flex: 1, minWidth: 0, color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
+    metricValue: { color: palette.ink, fontSize: 30, letterSpacing: -0.8, fontFamily: fontFamilies.bold, marginTop: 15 },
+    metricHint: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 5 },
+    contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 15 },
+    statusCard: { flexGrow: 1, flexBasis: 280, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    activityCard: { flexGrow: 2, flexBasis: 460, minWidth: 0, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
     activityCardNarrow: { width: '100%', flexGrow: 1, flexBasis: '100%' },
-    viewAllButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, borderWidth: 1, borderColor: palette.line },
+    viewAllButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
     viewAllText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
-    movementCard: { padding: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    movementCard: { position: 'relative', overflow: 'hidden', padding: 23, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 25, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    movementOrb: { position: 'absolute', top: -100, right: -30, width: 240, height: 190, borderRadius: 120, backgroundColor: palette.glassTint, transform: [{ rotate: '-22deg' }] },
+    movementSheen: { position: 'absolute', top: 1, left: 22, right: 22, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
     activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 },
     activityHeaderNarrow: { flexDirection: 'column', alignItems: 'flex-start' },
     sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    cardTitle: { color: palette.ink, fontSize: 19, fontFamily: fontFamilies.semiBold },
+    cardTitle: { color: palette.ink, fontSize: 17, letterSpacing: -0.3, fontFamily: fontFamilies.semiBold },
     cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
     legend: { flexDirection: 'row', gap: 13 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     legendDot: { width: 7, height: 7, borderRadius: 4 },
     legendText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
-    chart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 125, marginTop: 10 },
-    chartDay: { flex: 1, height: 125, justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
+    chart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 142, marginTop: 12 },
+    chartDay: { flex: 1, height: 138, justifyContent: 'flex-end', alignItems: 'center', gap: 7 },
     chartCount: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
-    barTrack: { width: 22, height: 94, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 7, backgroundColor: palette.surfaceSubtle },
-    barIncoming: { width: '100%', backgroundColor: palette.burntYellow },
+    barTrack: { width: 24, height: 102, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 12, backgroundColor: palette.paper },
+    barIncoming: { width: '100%', backgroundColor: palette.burntYellow, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
     barOutgoing: { width: '100%', backgroundColor: palette.pumpkinOrange },
     chartLabel: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
     chartEmpty: { color: palette.muted, fontSize: 11, textAlign: 'center', fontFamily: fontFamilies.regular },
@@ -559,11 +580,11 @@ function createStyles(palette: ThemeColors) {
     statusDot: { width: 8, height: 8, borderRadius: 4 },
     statusLabel: { flex: 1, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.medium },
     statusValue: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.semiBold },
-    progressTrack: { height: 8, overflow: 'hidden', borderRadius: 8, backgroundColor: palette.surfaceSubtle },
+    progressTrack: { height: 9, overflow: 'hidden', borderRadius: 99, backgroundColor: palette.surfaceSubtle },
     progressFill: { height: '100%', borderRadius: 8 },
     activityCount: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
     activityRow: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: palette.line },
-    activityIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+    activityIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
     activityCopy: { flex: 1, minWidth: 0, paddingVertical: 8 },
     activityTitle: { color: palette.muted, fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular },
     actorName: { color: palette.ink, fontFamily: fontFamilies.semiBold },
@@ -571,11 +592,11 @@ function createStyles(palette: ThemeColors) {
     activityTime: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, textAlign: 'right' },
     emptyText: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, paddingVertical: 20 },
     activityModalBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: palette.overlay },
-    activityModal: { width: '100%', maxWidth: 640, maxHeight: '85%', alignSelf: 'center', padding: 20, borderRadius: 18, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
+    activityModal: { width: '100%', maxWidth: 640, maxHeight: '85%', alignSelf: 'center', padding: 23, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
     activityModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: palette.line },
     activityModalTitle: { color: palette.ink, fontSize: 20, fontFamily: fontFamilies.bold },
     activityModalHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-    closeActivityButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: palette.surfaceSubtle },
+    closeActivityButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: palette.surfaceSubtle },
     activityModalScroll: { flexShrink: 1 },
     activityModalContent: { paddingBottom: 8 },
     activityModalLoading: { minHeight: 220, justifyContent: 'center', alignItems: 'center' },
