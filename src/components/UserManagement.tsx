@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -434,7 +435,7 @@ function createStyles(palette: ThemeColors) {
   formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   field: { flexGrow: 1, flexBasis: 230, marginBottom: 4 },
   label: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-  input: { height: 52, borderWidth: 1, borderColor: palette.line, borderRadius: 15, paddingHorizontal: 15, color: palette.ink, backgroundColor: palette.surfaceSubtle, fontSize: 12, fontFamily: fontFamilies.regular },
+  input: { height: 52, borderWidth: 1, borderColor: palette.line, borderRadius: 15, paddingHorizontal: 15, color: palette.ink, backgroundColor: palette.surfaceSubtle, fontSize: Platform.OS === 'web' ? 16 : 12, fontFamily: fontFamilies.regular },
   submitButton: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 19, borderRadius: 17, borderWidth: 1, borderColor: palette.glassEdge, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.32, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   submitText: { color: '#fff', fontSize: 12, fontFamily: fontFamilies.semiBold },

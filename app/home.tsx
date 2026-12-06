@@ -44,7 +44,7 @@ export default function HomeScreen() {
   const { user, accessToken, updateCredentials, logout } = useAuth();
   const { palette, mode, toggleMode } = useAppTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isDesktop = width >= 980 || (Platform.OS === 'android' && width >= 768);
   const [sidebarWidth] = useState(() => new Animated.Value(248));
   const [mobileMenuProgress] = useState(() => new Animated.Value(0));
@@ -283,7 +283,14 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.app, !isDesktop && styles.mobileApp]}>
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={[
+        styles.app,
+        !isDesktop && styles.mobileApp,
+        Platform.OS === 'web' ? { width, minHeight: height } : null,
+      ]}
+    >
       <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbGold]} />
       <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbOrange]} />
       {isDesktop ? (
@@ -1155,7 +1162,7 @@ function createStyles(palette: ThemeColors) {
     sessionDurationLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
     customSessionField: { gap: 6, marginTop: 5 },
     customSessionLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
-    customSessionInput: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+    customSessionInput: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: Platform.OS === 'web' ? 16 : 12, fontFamily: fontFamilies.regular },
     customSessionHint: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular },
     sessionWarning: { color: palette.dirtyOrange, fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.medium, marginTop: 4 },
     settingsErrorRow: { gap: 8, marginTop: 6 },
@@ -1177,7 +1184,7 @@ function createStyles(palette: ThemeColors) {
     gateDescription: { color: palette.muted, fontSize: 13, lineHeight: 21, fontFamily: fontFamilies.regular, marginTop: 6, marginBottom: 16 },
     field: { marginBottom: 12 },
     fieldLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.semiBold, marginBottom: 6 },
-    input: { height: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: palette.line, borderRadius: 15, backgroundColor: palette.surfaceSubtle, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.regular },
+    input: { height: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: palette.line, borderRadius: 15, backgroundColor: palette.surfaceSubtle, color: palette.ink, fontSize: Platform.OS === 'web' ? 16 : 12, fontFamily: fontFamilies.regular },
     error: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium, marginBottom: 10 },
     primaryButton: { minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 17, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.27, shadowRadius: 16, shadowOffset: { width: 0, height: 7 }, elevation: 5 },
     primaryButtonPressed: { opacity: 0.9, transform: [{ scale: 0.985 }, { translateY: 1 }] },
