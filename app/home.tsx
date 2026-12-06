@@ -301,7 +301,7 @@ export default function HomeScreen() {
         </Animated.View>
       ) : null}
 
-      <View style={styles.main}>
+      <View style={[styles.main, !isDesktop && styles.mobileMain]}>
         <View style={styles.topbar}>
           <View>
             {isDesktop ? (
@@ -1040,11 +1040,11 @@ function PrimaryButton({
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-    app: { flex: 1, flexDirection: 'row', position: 'relative', backgroundColor: palette.background },
+    app: { flex: 1, width: '100%', minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', position: 'relative', backgroundColor: palette.background },
     ambientOrb: { position: 'absolute', borderRadius: 999, opacity: 0.1 },
     ambientOrbGold: { width: 400, height: 400, top: -190, left: '28%', backgroundColor: palette.burntYellow },
     ambientOrbOrange: { width: 360, height: 360, right: -210, bottom: -180, backgroundColor: palette.pumpkinOrange },
-    mobileApp: { flexDirection: 'column' },
+    mobileApp: { width: '100%', minWidth: 0, flexDirection: 'column' },
     sidebarFrame: { height: '100%', flexShrink: 0, overflow: 'hidden' },
     sidebar: {
       width: '100%',
@@ -1097,6 +1097,7 @@ function createStyles(palette: ThemeColors) {
     logoutContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     logoutText: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
     main: { flex: 1, minWidth: 0, backgroundColor: palette.background },
+    mobileMain: { width: '100%', alignSelf: 'stretch' },
     topbar: { minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 32, backgroundColor: 'transparent' },
     topbarTitle: { color: palette.ink, fontSize: 18, letterSpacing: -0.4, fontFamily: fontFamilies.semiBold },
     topbarActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },

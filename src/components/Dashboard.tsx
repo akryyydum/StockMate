@@ -381,7 +381,13 @@ function Metric({
   icon: LucideIcon;
 }) {
   const { palette } = useAppTheme();
+  const { width } = useWindowDimensions();
   const styles = createStyles(palette);
+  const compactValueStyle = width < 360
+    ? styles.metricValueTiny
+    : width < 600
+      ? styles.metricValueCompact
+      : null;
   return (
     <View style={[styles.metricCard, styles[`metricSurface_${accent}`], { flexBasis: basis }]}>
       <View
@@ -395,7 +401,14 @@ function Metric({
           <Icon size={19} color={accent === 'yellow' ? palette.statusInText : '#fff'} strokeWidth={2} />
         </View>
       </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.metricValue}>{value}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.65}
+        style={[styles.metricValue, compactValueStyle]}
+      >
+        {value}
+      </Text>
       <Text numberOfLines={1} style={styles.metricHint}>{hint}</Text>
     </View>
   );
@@ -548,6 +561,8 @@ function createStyles(palette: ThemeColors) {
     accent_neutral: { backgroundColor: palette.muted },
     metricLabel: { flex: 1, minWidth: 0, color: palette.muted, fontSize: 12, fontFamily: fontFamilies.medium },
     metricValue: { color: palette.ink, fontSize: 30, letterSpacing: -0.8, fontFamily: fontFamilies.bold, marginTop: 15 },
+    metricValueCompact: { fontSize: 21, letterSpacing: -0.5 },
+    metricValueTiny: { fontSize: 18, letterSpacing: -0.4 },
     metricHint: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 5 },
     contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 15 },
     statusCard: { flexGrow: 1, flexBasis: 280, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
