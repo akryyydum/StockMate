@@ -110,6 +110,7 @@ const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
 export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange }: Props) {
   const { palette } = useAppTheme();
   const { width } = useWindowDimensions();
+  const isNarrow = width < 600;
   const metricBasis = width >= 980 ? '22%' : width >= 600 ? '30%' : '47%';
   const styles = createStyles(palette);
   const currency = useMemo(() => createCurrencyFormatter(currencyCode), [currencyCode]);
@@ -394,8 +395,26 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
   }
 
   function renderFilters() {
+    const statusFilters = (Object.keys(STATUS_LABELS) as StatusFilter[]).map((filter) => (
+      <Pressable
+        accessibilityRole="button"
+        key={filter}
+        onPress={() => setStatusFilter(filter)}
+        style={[styles.statusFilter, filter === statusFilter && styles.statusFilterSelected]}
+      >
+        <Text
+          style={[
+            styles.statusFilterText,
+            filter === statusFilter && styles.statusFilterTextSelected,
+          ]}
+        >
+          {STATUS_LABELS[filter]}
+        </Text>
+      </Pressable>
+    ));
+
     return (
-      <View style={styles.filters}>
+      <View style={[styles.filters, isNarrow && styles.filtersNarrow]}>
         <TextInput
           accessibilityLabel="Search inventory"
           onChangeText={setSearch}
@@ -404,34 +423,69 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
           style={styles.search}
           value={search}
         />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.statusFilters}
-        >
-          {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((filter) => (
-            <Pressable
-              accessibilityRole="button"
-              key={filter}
-              onPress={() => setStatusFilter(filter)}
-              style={[styles.statusFilter, filter === statusFilter && styles.statusFilterSelected]}
-            >
-              <Text
-                style={[
-                  styles.statusFilterText,
-                  filter === statusFilter && styles.statusFilterTextSelected,
-                ]}
-              >
-                {STATUS_LABELS[filter]}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {isNarrow ? (
+          <View style={styles.statusFiltersWrap}>{statusFilters}</View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.statusFilters}
+          >
+            {statusFilters}
+          </ScrollView>
+        )}
       </View>
     );
   }
 
   function renderTable() {
+    if (isNarrow) {
+      const sortLabel = SORT_OPTIONS.find((option) => option.value === sortOrder)?.label ?? 'Ascending';
+      return (
+        <View style={styles.mobileInventoryList}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Sort inventory by ${SORT_COLUMN_LABELS[sortColumn]}, ${sortLabel.toLowerCase()}`}
+            onPress={() => setSortMenuColumn(sortColumn)}
+            style={({ pressed }) => [styles.mobileSortButton, pressed && styles.smallButtonPressed]}
+          >
+            <ArrowUpDown size={16} color={palette.dirtyOrange} strokeWidth={2} />
+            <Text style={styles.mobileSortText}>
+              Sort by {SORT_COLUMN_LABELS[sortColumn]} · {sortLabel}
+            </Text>
+          </Pressable>
+          {filteredItems.map((item) => (
+            <View key={item.id} style={styles.mobileItemCard}>
+              <View style={styles.mobileItemHeader}>
+                <View style={styles.itemMark}>
+                  <Package size={17} color={palette.dirtyOrange} strokeWidth={1.9} />
+                </View>
+                <View style={styles.itemCopy}>
+                  <Text numberOfLines={1} style={styles.itemName}>{item.name}</Text>
+                  <Text numberOfLines={1} style={styles.itemSub}>{item.category} · {item.unit}</Text>
+                </View>
+                <StatusBadge status={item.status} />
+              </View>
+              <View style={styles.mobileItemValues}>
+                <MobileItemValue label="ON HAND" value={`${formatQuantity(item.quantity)} ${item.unit}`} />
+                <MobileItemValue label="MIN. STOCK" value={`${formatQuantity(item.minimumStock)} ${item.unit}`} />
+                <MobileItemValue label="UNIT COST" value={currency.format(item.unitCost)} />
+                <MobileItemValue label="STOCK VALUE" value={currency.format(item.stockValue)} />
+              </View>
+              <View style={styles.mobileItemFooter}>
+                <Text style={styles.mobileUpdated}>Updated {formatUpdatedAt(item.updatedAt)}</Text>
+                <View style={styles.mobileItemActions}>
+                  <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
+                  <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
+                  <SmallButton label="Edit" onPress={() => openEditItem(item)} />
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      );
+    }
+
     return (
       <ScrollView
         horizontal
@@ -525,13 +579,15 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
 
   return (
     <View style={styles.page}>
-      <View style={styles.headingRow}>
+      <View style={[styles.headingRow, isNarrow && styles.headingRowNarrow]}>
         <View style={styles.headingCopy}>
           <Text style={styles.overline}>YOUR WORKSPACE / STOCKROOM</Text>
           <Text style={styles.title}>Everything on your shelves.</Text>
           <Text style={styles.subtitle}>A live view of the goods that keep your business moving.</Text>
         </View>
-        <Button label="+  Add item" onPress={openCreateItem} />
+        <View style={[styles.headingAction, isNarrow && styles.headingActionNarrow]}>
+          <Button label="+  Add item" onPress={openCreateItem} />
+        </View>
       </View>
 
       {error && !itemModal && !movement ? <Feedback text={error} danger /> : null}
@@ -573,12 +629,12 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
       </View>
 
       <View style={styles.inventoryCard}>
-        <View style={styles.listHeading}>
+        <View style={[styles.listHeading, isNarrow && styles.listHeadingNarrow]}>
           <View>
             <Text style={styles.cardTitle}>Your inventory</Text>
             <Text style={styles.cardHint}>Browse, search, and keep every item in shape.</Text>
           </View>
-          <View style={styles.listHeadingActions}>
+          <View style={[styles.listHeadingActions, isNarrow && styles.listHeadingActionsNarrow]}>
             {loading ? <LoadingAnimation size={20} /> : null}
             <ToolbarButton
               icon={Maximize2}
@@ -689,11 +745,33 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
             <Text style={styles.sortMenuTitle}>
               Sort {sortMenuColumn ? SORT_COLUMN_LABELS[sortMenuColumn].toLowerCase() : 'inventory'}
             </Text>
+            {isNarrow ? (
+              <View style={styles.sortColumnPicker}>
+                {(Object.keys(SORT_COLUMN_LABELS) as SortColumn[]).map((column) => {
+                  const selected = sortMenuColumn === column;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      key={column}
+                      onPress={() => setSortMenuColumn(column)}
+                      style={[styles.sortColumnOption, selected && styles.sortColumnOptionSelected]}
+                    >
+                      <Text style={[styles.sortColumnText, selected && styles.sortColumnTextSelected]}>
+                        {SORT_COLUMN_LABELS[column]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             {SORT_OPTIONS.map((option) => {
               const dateOrder = option.value === 'recent' || option.value === 'oldest';
               const selected =
                 sortOrder === option.value &&
-                (dateOrder ? sortColumn === 'updatedAt' : sortColumn === sortMenuColumn);
+                (dateOrder
+                  ? sortColumn === 'updatedAt' && sortMenuColumn === 'updatedAt'
+                  : sortColumn === sortMenuColumn);
               return (
                 <Pressable
                   accessibilityRole="button"
@@ -1029,6 +1107,17 @@ function TableCell({
   );
 }
 
+function MobileItemValue({ label, value }: { label: string; value: string }) {
+  const { palette } = useAppTheme();
+  const styles = createStyles(palette);
+  return (
+    <View style={styles.mobileItemValue}>
+      <Text style={styles.mobileItemValueLabel}>{label}</Text>
+      <Text numberOfLines={1} style={styles.mobileItemValueText}>{value}</Text>
+    </View>
+  );
+}
+
 function ToolbarButton({
   icon: Icon,
   label,
@@ -1193,7 +1282,10 @@ function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
   page: { gap: 22 },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headingRowNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   headingCopy: { flex: 1 },
+  headingAction: { alignItems: 'flex-end' },
+  headingActionNarrow: { alignItems: 'flex-end' },
   overline: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.8, fontFamily: fontFamilies.semiBold, marginBottom: 8 },
   title: { color: palette.ink, fontSize: 31, letterSpacing: -1.1, fontFamily: fontFamilies.bold },
   subtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 7 },
@@ -1233,12 +1325,16 @@ function createStyles(palette: ThemeColors) {
   metricDetail: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 5 },
   cardTitle: { color: palette.ink, fontSize: 17, letterSpacing: -0.3, fontFamily: fontFamilies.semiBold },
   cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
-  inventoryCard: { backgroundColor: palette.glassSurface, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, overflow: 'hidden', shadowColor: palette.ink, shadowOpacity: 0.14, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
+  inventoryCard: { width: '100%', minWidth: 0, backgroundColor: palette.glassSurface, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, overflow: 'hidden', shadowColor: palette.ink, shadowOpacity: 0.14, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 6 },
   listHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 22, backgroundColor: palette.glassSurface },
+  listHeadingNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: 12 },
   listHeadingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  listHeadingActionsNarrow: { justifyContent: 'flex-end' },
   filters: { gap: 12, paddingHorizontal: 22, paddingBottom: 18 },
+  filtersNarrow: { paddingHorizontal: 16 },
   search: { height: 52, borderRadius: 17, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 17, backgroundColor: palette.surfaceSubtle, color: palette.ink, fontSize: Platform.OS === 'web' ? 16 : 13, fontFamily: fontFamilies.regular },
   statusFilters: { gap: 7, alignItems: 'center' },
+  statusFiltersWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   statusFilter: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 99, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
   statusFilterSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft, transform: [{ scale: 1.02 }] },
   statusFilterText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
@@ -1249,6 +1345,18 @@ function createStyles(palette: ThemeColors) {
   emptyIcon: { fontSize: 28, marginBottom: 8 },
   emptyTitle: { color: palette.ink, fontSize: 18, fontFamily: fontFamilies.semiBold },
   emptyHint: { maxWidth: 320, color: palette.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, fontFamily: fontFamilies.regular, marginTop: 5, marginBottom: 14 },
+  mobileInventoryList: { gap: 12, paddingHorizontal: 16, paddingBottom: 18 },
+  mobileSortButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
+  mobileSortText: { flex: 1, color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
+  mobileItemCard: { gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
+  mobileItemHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  mobileItemValues: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mobileItemValue: { flexGrow: 1, flexBasis: '44%', minWidth: 105, gap: 3, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 13, backgroundColor: palette.surfaceSubtle },
+  mobileItemValueLabel: { color: palette.muted, fontSize: 9, letterSpacing: 0.8, fontFamily: fontFamilies.semiBold },
+  mobileItemValueText: { color: palette.ink, fontSize: 13, fontFamily: fontFamilies.semiBold },
+  mobileItemFooter: { gap: 9 },
+  mobileUpdated: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular },
+  mobileItemActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tableScrollContent: { flexGrow: 1 },
   table: { width: '100%', minWidth: 1128, paddingHorizontal: 12, paddingBottom: 8 },
   tableRow: { width: '100%', minHeight: 74, flexDirection: 'row', alignItems: 'center', marginTop: 8, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 18, backgroundColor: palette.glassSurface },
@@ -1289,17 +1397,22 @@ function createStyles(palette: ThemeColors) {
   primaryButtonText: { color: '#fff', fontSize: 14, fontFamily: fontFamilies.semiBold },
   toolbarButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 15, borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   toolbarButtonText: { color: palette.ink, fontSize: 12, fontFamily: fontFamilies.semiBold },
-  fullscreenPanel: { flex: 1, paddingHorizontal: 18, paddingTop: 12, backgroundColor: palette.background },
+  fullscreenPanel: { flex: 1, width: '100%', minWidth: 0, overflow: 'hidden', paddingHorizontal: 18, paddingTop: 12, backgroundColor: palette.background },
   fullscreenHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
   fullscreenHeadingCopy: { flex: 1 },
   fullscreenTitle: { color: palette.ink, fontSize: 27, letterSpacing: -0.8, fontFamily: fontFamilies.bold },
   closeButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface },
   fullscreenActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9, marginBottom: 12 },
-  fullscreenTable: { flex: 1, minHeight: 0 },
-  fullscreenTableContent: { flexGrow: 1, paddingBottom: 18 },
+  fullscreenTable: { flex: 1, minHeight: 0, minWidth: 0 },
+  fullscreenTableContent: { flexGrow: 1, width: '100%', paddingBottom: 18 },
   sortMenuCard: { width: '100%', maxWidth: 430, alignSelf: 'center', padding: 18, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.2, shadowRadius: 40, shadowOffset: { width: 0, height: 18 }, elevation: 16 },
   sortMenuEyebrow: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.7, fontFamily: fontFamilies.semiBold },
   sortMenuTitle: { color: palette.ink, fontSize: 21, fontFamily: fontFamilies.bold, marginTop: 4, marginBottom: 10 },
+  sortColumnPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 10 },
+  sortColumnOption: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 12, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
+  sortColumnOptionSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
+  sortColumnText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+  sortColumnTextSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
   sortOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 12, borderRadius: 15 },
   sortOptionSelected: { backgroundColor: palette.accentSoft },
   sortOptionCopy: { flex: 1 },
