@@ -13,11 +13,6 @@ const refreshTokenSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
-    expiresAt: {
-      type: Date,
-      default: null,
-      expires: 0,
-    },
   },
   { timestamps: true },
 );

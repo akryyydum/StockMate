@@ -12,6 +12,8 @@ import {
 import { ApiError, authApi, User } from './authApi';
 
 const REFRESH_TOKEN_KEY = 'stockmate.refresh-token';
+const ACCESS_TOKEN_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+const SESSION_REFRESH_RETRY_INTERVAL_MS = 60 * 1000;
 
 type Credentials = {
   accessToken: string;
@@ -110,6 +112,52 @@ export function AuthProvider({ children }: PropsWithChildren) {
       active = false;
     };
   }, [acceptSession]);
+
+  useEffect(() => {
+    if (!refreshToken) return undefined;
+    const activeRefreshToken = refreshToken;
+    let active = true;
+    let timeout: ReturnType<typeof setTimeout>;
+
+    async function refreshSession() {
+      try {
+        const session = await authApi.refresh(activeRefreshToken);
+        if (active) {
+          await acceptSession(session);
+        }
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          try {
+            await clearRefreshToken();
+          } catch (storageError) {
+            setStartupError(
+              storageError instanceof Error
+                ? storageError.message
+                : 'Unable to clear the expired session from this device.',
+            );
+            return;
+          }
+          if (active) {
+            setAccessToken(null);
+            setRefreshToken(null);
+            setUser(null);
+          }
+        } else {
+          timeout = setTimeout(() => void refreshSession(), SESSION_REFRESH_RETRY_INTERVAL_MS);
+        }
+        setStartupError(
+          error instanceof Error ? error.message : 'Unable to refresh your session.',
+        );
+      }
+    }
+
+    timeout = setTimeout(() => void refreshSession(), ACCESS_TOKEN_REFRESH_INTERVAL_MS);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [refreshToken, acceptSession]);
 
   const login = useCallback(
     async (email: string, password: string) => {

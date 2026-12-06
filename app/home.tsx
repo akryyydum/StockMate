@@ -61,16 +61,11 @@ export default function HomeScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [currencyCode, setCurrencyCode] = useState<CurrencyCode>('PHP');
   const [draftCurrency, setDraftCurrency] = useState<CurrencyCode>('PHP');
-  const [sessionDurationMinutes, setSessionDurationMinutes] = useState<number | null>(120);
-  const [draftSessionDurationMinutes, setDraftSessionDurationMinutes] = useState<number | null>(120);
   const [activityRetention, setActivityRetention] = useState<ActivityRetention>('week');
   const [draftActivityRetention, setDraftActivityRetention] = useState<ActivityRetention>('week');
-  const [customSessionDuration, setCustomSessionDuration] = useState(false);
-  const [customSessionMinutes, setCustomSessionMinutes] = useState('180');
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
-  const [sessionDurationError, setSessionDurationError] = useState<string | null>(null);
   const styles = createStyles(palette);
   const handleLowStockChange = useCallback((items: LowStockItem[]) => {
     setLowStockItems(items);
@@ -84,8 +79,6 @@ export default function HomeScreen() {
         if (active) {
           setCurrencyCode(settings.currency);
           setDraftCurrency(settings.currency);
-          setSessionDurationMinutes(settings.sessionDurationMinutes);
-          setDraftSessionDurationMinutes(settings.sessionDurationMinutes);
           setActivityRetention(settings.activityRetention);
           setDraftActivityRetention(settings.activityRetention);
           setSettingsError(null);
@@ -114,20 +107,8 @@ export default function HomeScreen() {
       const settings = await authApi.settings(accessToken);
       setCurrencyCode(settings.currency);
       setDraftCurrency(settings.currency);
-      setSessionDurationMinutes(settings.sessionDurationMinutes);
-      setDraftSessionDurationMinutes(settings.sessionDurationMinutes);
       setActivityRetention(settings.activityRetention);
       setDraftActivityRetention(settings.activityRetention);
-      setCustomSessionDuration(
-        settings.sessionDurationMinutes !== null &&
-          ![30, 60, 120].includes(settings.sessionDurationMinutes),
-      );
-      if (
-        settings.sessionDurationMinutes !== null &&
-        ![30, 60, 120].includes(settings.sessionDurationMinutes)
-      ) {
-        setCustomSessionMinutes(String(settings.sessionDurationMinutes));
-      }
     } catch (loadError) {
       setSettingsError(
         loadError instanceof Error ? loadError.message : 'Unable to load account settings.',
@@ -210,40 +191,20 @@ export default function HomeScreen() {
   function openSettings() {
     setMenuOpen(false);
     setDraftCurrency(currencyCode);
-    setDraftSessionDurationMinutes(sessionDurationMinutes);
     setDraftActivityRetention(activityRetention);
-    const isCustom = sessionDurationMinutes !== null && ![30, 60, 120].includes(sessionDurationMinutes);
-    setCustomSessionDuration(isCustom);
-    setCustomSessionMinutes(isCustom ? String(sessionDurationMinutes) : '180');
     setSettingsVisible(true);
-    setSessionDurationError(null);
   }
 
   async function saveSettings() {
     if (!accessToken) return;
-    const nextSessionDuration = customSessionDuration
-      ? Number(customSessionMinutes)
-      : draftSessionDurationMinutes;
-    if (
-      customSessionDuration &&
-      (!Number.isInteger(nextSessionDuration) || nextSessionDuration === null ||
-        nextSessionDuration < 1 || nextSessionDuration > 30 * 24 * 60)
-    ) {
-      setSessionDurationError('Enter a whole number from 1 to 43,200 minutes (30 days).');
-      return;
-    }
-
     setSettingsSaving(true);
     setSettingsError(null);
-    setSessionDurationError(null);
     try {
       const settings = await authApi.updateSettings(accessToken, {
         currency: draftCurrency,
-        sessionDurationMinutes: nextSessionDuration,
         activityRetention: draftActivityRetention,
       });
       setCurrencyCode(settings.currency);
-      setSessionDurationMinutes(settings.sessionDurationMinutes);
       setActivityRetention(settings.activityRetention);
       setDraftActivityRetention(settings.activityRetention);
       setSettingsVisible(false);
@@ -512,115 +473,11 @@ export default function HomeScreen() {
                 ) : null}
               </View>
               <View style={styles.settingsSection}>
-                <Text style={styles.settingsLabel}>SESSION DURATION</Text>
-                <Text style={styles.settingsDescription}>
-                  Fixed lifetime from sign-in; activity does not extend it. Changes apply to new sessions, while current sessions keep their existing expiry.
-                </Text>
-                <View style={styles.sessionDurationOptions}>
-                  {[
-                    { label: 'Off (no expiry)', value: null },
-                    { label: '30 minutes', value: 30 },
-                    { label: '1 hour', value: 60 },
-                    { label: '2 hours', value: 120 },
-                  ].map((option) => {
-                    const selected = !customSessionDuration &&
-                      draftSessionDurationMinutes === option.value;
-                    return (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        disabled={Boolean(settingsError)}
-                        key={option.label}
-                        onPress={() => {
-                          setCustomSessionDuration(false);
-                          setDraftSessionDurationMinutes(option.value);
-                        }}
-                        style={[
-                          styles.sessionDurationOption,
-                          selected && styles.sessionDurationOptionSelected,
-                          settingsError && styles.currencyOptionDisabled,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.sessionDurationLabel,
-                            selected && styles.sessionDurationLabelSelected,
-                          ]}
-                        >
-                          {option.label}
-                        </Text>
-                        {selected ? <Check size={15} color={palette.dirtyOrange} strokeWidth={2} /> : null}
-                      </Pressable>
-                    );
-                  })}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: customSessionDuration }}
-                    disabled={Boolean(settingsError)}
-                    onPress={() => {
-                      setCustomSessionDuration(true);
-                      setCustomSessionMinutes(
-                        draftSessionDurationMinutes !== null &&
-                          ![30, 60, 120].includes(draftSessionDurationMinutes)
-                          ? String(draftSessionDurationMinutes)
-                          : '180',
-                      );
-                    }}
-                    style={[
-                      styles.sessionDurationOption,
-                      customSessionDuration && styles.sessionDurationOptionSelected,
-                      settingsError && styles.currencyOptionDisabled,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.sessionDurationLabel,
-                        customSessionDuration && styles.sessionDurationLabelSelected,
-                      ]}
-                    >
-                      Custom
-                    </Text>
-                    {customSessionDuration ? <Check size={15} color={palette.dirtyOrange} strokeWidth={2} /> : null}
-                  </Pressable>
-                </View>
-                {customSessionDuration ? (
-                  <View style={styles.customSessionField}>
-                    <Text style={styles.customSessionLabel}>Duration in minutes (1-43,200)</Text>
-                    <TextInput
-                      accessibilityLabel="Custom session duration in minutes"
-                      editable={!settingsError}
-                      keyboardType="number-pad"
-                      maxLength={5}
-                      onChangeText={(value) => {
-                        setCustomSessionMinutes(value);
-                        setSessionDurationError(null);
-                      }}
-                      placeholder="Enter minutes"
-                      placeholderTextColor={palette.muted}
-                      style={styles.customSessionInput}
-                      value={customSessionMinutes}
-                    />
-                    <Text style={styles.customSessionHint}>
-                      Maximum custom duration is 30 days. Choose Off to disable automatic sign-out.
-                    </Text>
-                    {sessionDurationError ? (
-                      <Text accessibilityRole="alert" style={styles.settingsError}>
-                        {sessionDurationError}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : draftSessionDurationMinutes === null ? (
-                  <Text style={styles.sessionWarning}>
-                    Sessions remain active until users sign out or an administrator revokes them.
-                  </Text>
-                ) : null}
-              </View>
-              <View style={styles.settingsSection}>
                 <Text style={styles.settingsLabel}>RECENT ACTIVITY RETENTION</Text>
                 <Text style={styles.settingsDescription}>
                   Choose how long activity history is kept before it is automatically removed.
                 </Text>
-                <View style={styles.sessionDurationOptions}>
+                <View style={styles.activityRetentionOptions}>
                   {[
                     { label: '1 week', value: 'week' as const },
                     { label: '1 month', value: 'month' as const },
@@ -635,15 +492,15 @@ export default function HomeScreen() {
                         key={option.value}
                         onPress={() => setDraftActivityRetention(option.value)}
                         style={[
-                          styles.sessionDurationOption,
-                          selected && styles.sessionDurationOptionSelected,
+                          styles.activityRetentionOption,
+                          selected && styles.activityRetentionOptionSelected,
                           settingsError && styles.currencyOptionDisabled,
                         ]}
                       >
                         <Text
                           style={[
-                            styles.sessionDurationLabel,
-                            selected && styles.sessionDurationLabelSelected,
+                            styles.activityRetentionLabel,
+                            selected && styles.activityRetentionLabelSelected,
                           ]}
                         >
                           {option.label}
@@ -665,11 +522,11 @@ export default function HomeScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={settingsLoading || settingsSaving || Boolean(settingsError) || Boolean(sessionDurationError)}
+                  disabled={settingsLoading || settingsSaving || Boolean(settingsError)}
                   onPress={() => void saveSettings()}
                   style={({ pressed }) => [
                     styles.settingsSave,
-                    (settingsLoading || settingsSaving || Boolean(settingsError) || Boolean(sessionDurationError)) && styles.settingsSaveDisabled,
+                    (settingsLoading || settingsSaving || Boolean(settingsError)) && styles.settingsSaveDisabled,
                     pressed && !settingsSaving && styles.primaryButtonPressed,
                   ]}
                 >
@@ -1160,16 +1017,11 @@ function createStyles(palette: ThemeColors) {
     currencyCodeSelected: { color: palette.dirtyOrange },
     currencyLabel: { flex: 1, color: palette.muted, fontSize: 10, fontFamily: fontFamilies.regular },
     currencyPreview: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium, marginTop: 6 },
-    sessionDurationOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    sessionDurationOption: { width: '46%', minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
-    sessionDurationOptionSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
-    sessionDurationLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
-    sessionDurationLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
-    customSessionField: { gap: 6, marginTop: 5 },
-    customSessionLabel: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
-    customSessionInput: { height: 50, paddingHorizontal: 13, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper, color: palette.ink, fontSize: Platform.OS === 'web' ? 16 : 12, fontFamily: fontFamilies.regular },
-    customSessionHint: { color: palette.muted, fontSize: 10, lineHeight: 16, fontFamily: fontFamilies.regular },
-    sessionWarning: { color: palette.dirtyOrange, fontSize: 11, lineHeight: 17, fontFamily: fontFamilies.medium, marginTop: 4 },
+    activityRetentionOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    activityRetentionOption: { width: '46%', minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 10, backgroundColor: palette.paper },
+    activityRetentionOptionSelected: { borderColor: palette.pumpkinOrange, backgroundColor: palette.accentSoft },
+    activityRetentionLabel: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.medium },
+    activityRetentionLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },
     settingsErrorRow: { gap: 8, marginTop: 6 },
     settingsError: { color: palette.danger, fontSize: 12, fontFamily: fontFamilies.medium },
     settingsRetry: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },

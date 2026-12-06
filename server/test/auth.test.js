@@ -51,32 +51,20 @@ describe('authentication API input handling', () => {
       'AUD',
       'SGD',
     ]);
-    assert.equal(User.schema.path('sessionDurationMinutes').getDefault(), 120);
+    assert.equal(User.schema.path('sessionDurationMinutes'), undefined);
     assert.equal(User.schema.path('activityRetention').getDefault(), 'week');
     const activityTtlIndex = ActivityLog.schema.indexes().find(([fields]) => fields.expiresAt === 1);
     assert.ok(activityTtlIndex);
     assert.equal(activityTtlIndex[1].expireAfterSeconds, 0);
-    assert.equal(RefreshToken.schema.path('expiresAt').options.default, null);
-    assert.equal(Boolean(RefreshToken.schema.path('expiresAt').isRequired), false);
+    assert.equal(RefreshToken.schema.path('expiresAt'), undefined);
+    assert.equal(
+      RefreshToken.schema.indexes().some(([, options]) => options.expireAfterSeconds !== undefined),
+      false,
+    );
   });
 
-  it('accepts supported session durations and bounds custom durations', () => {
-    for (const sessionDurationMinutes of [null, 1, 30, 60, 120, 43_200]) {
-      assert.equal(
-        settingsSchema.safeParse({ sessionDurationMinutes }).success,
-        true,
-        `session duration ${sessionDurationMinutes} should be valid`,
-      );
-    }
-
-    for (const sessionDurationMinutes of [0, -1, 1.5, 43_201]) {
-      assert.equal(
-        settingsSchema.safeParse({ sessionDurationMinutes }).success,
-        false,
-        `session duration ${sessionDurationMinutes} should be rejected`,
-      );
-    }
-
+  it('does not accept session duration settings', () => {
+    assert.equal(settingsSchema.safeParse({ sessionDurationMinutes: 120 }).success, false);
     assert.equal(settingsSchema.safeParse({}).success, false);
   });
 

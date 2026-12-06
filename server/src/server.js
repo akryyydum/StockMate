@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { ActivityLog } from './models/ActivityLog.js';
 import { app } from './app.js';
 import { InventoryItem } from './models/InventoryItem.js';
+import { RefreshToken } from './models/RefreshToken.js';
 import { StockMovement } from './models/StockMovement.js';
 import { User } from './models/User.js';
 
@@ -66,6 +67,25 @@ async function migrateAccountOwnership() {
   );
 }
 
+async function migrateRefreshTokensToNoExpiry() {
+  const collectionExists = await mongoose.connection.db
+    .listCollections({ name: RefreshToken.collection.name }, { nameOnly: true })
+    .hasNext();
+  if (!collectionExists) return;
+
+  const indexes = await RefreshToken.collection.indexes();
+  const expiryIndex = indexes.find(
+    (index) => index.key?.expiresAt === 1 && index.expireAfterSeconds !== undefined,
+  );
+  if (expiryIndex) {
+    await RefreshToken.collection.dropIndex(expiryIndex.name);
+  }
+  await RefreshToken.collection.updateMany(
+    { expiresAt: { $exists: true } },
+    { $unset: { expiresAt: 1 } },
+  );
+}
+
 if (!process.env.MONGODB_URI) {
   throw new Error('MONGODB_URI must be configured.');
 }
@@ -79,6 +99,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 try {
   await mongoose.connect(process.env.MONGODB_URI);
   await migrateAccountOwnership();
+  await migrateRefreshTokensToNoExpiry();
   app.listen(port, () => {
     console.log(`StockMate API listening on port ${port}.`);
   });

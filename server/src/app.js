@@ -18,8 +18,6 @@ import { User } from './models/User.js';
 
 const app = express();
 const ACCESS_TOKEN_TTL = '15m';
-const DEFAULT_SESSION_DURATION_MINUTES = 120;
-const MAX_SESSION_DURATION_MINUTES = 30 * 24 * 60;
 const PASSWORD_HASH_ROUNDS = 12;
 const PASSWORD_RESET_OTP_TTL_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_RESEND_DELAY_MS = 60 * 1000;
@@ -143,12 +141,6 @@ const ACTIVITY_RETENTION_MS = {
 };
 const settingsSchema = z.object({
   currency: z.enum(['PHP', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'SGD']).optional(),
-  sessionDurationMinutes: z.number()
-    .int()
-    .min(1)
-    .max(MAX_SESSION_DURATION_MINUTES)
-    .nullable()
-    .optional(),
   activityRetention: activityRetentionSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0);
 
@@ -278,40 +270,19 @@ function createSmtpTransport() {
   });
 }
 
-async function createRefreshToken(userId, expiresAt) {
+async function createRefreshToken(userId) {
   const token = crypto.randomBytes(48).toString('base64url');
   await RefreshToken.create({
     userId,
     tokenHash: hashRefreshToken(token),
-    expiresAt,
   });
   return token;
 }
 
-async function getSessionExpiry(user) {
-  const accountId = user.accountId ?? user.id;
-  const account = await User.findOne({
-    _id: accountId,
-    accountId,
-    role: 'superadmin',
-  }).select('sessionDurationMinutes');
-  if (!account) {
-    throw new Error('The account session settings could not be found.');
-  }
-
-  const durationMinutes = account.sessionDurationMinutes === undefined
-    ? DEFAULT_SESSION_DURATION_MINUTES
-    : account.sessionDurationMinutes;
-  return durationMinutes === null
-    ? null
-    : new Date(Date.now() + durationMinutes * 60 * 1000);
-}
-
-async function createSession(user, expiresAt) {
-  const sessionExpiresAt = expiresAt === undefined ? await getSessionExpiry(user) : expiresAt;
+async function createSession(user) {
   const [accessToken, refreshToken] = await Promise.all([
     Promise.resolve(createAccessToken(user)),
-    createRefreshToken(user.id, sessionExpiresAt),
+    createRefreshToken(user.id),
   ]);
   return {
     accessToken,
@@ -546,7 +517,7 @@ app.post('/api/auth/refresh', async (req, res) => {
   const oldToken = await RefreshToken.findOneAndDelete({
     tokenHash: hashRefreshToken(input.refreshToken),
   });
-  if (!oldToken || (oldToken.expiresAt && oldToken.expiresAt <= new Date())) {
+  if (!oldToken) {
     res.status(401).json({ message: 'Your session has expired. Please sign in again.' });
     return;
   }
@@ -556,7 +527,7 @@ app.post('/api/auth/refresh', async (req, res) => {
     res.status(401).json({ message: 'Your session has expired. Please sign in again.' });
     return;
   }
-  res.json(await createSession(user, oldToken.expiresAt));
+  res.json(await createSession(user));
 });
 
 app.post('/api/auth/logout', async (req, res) => {
@@ -629,9 +600,6 @@ app.get(
     }
     res.json({
       currency: account.currency,
-      sessionDurationMinutes: account.sessionDurationMinutes === undefined
-        ? DEFAULT_SESSION_DURATION_MINUTES
-        : account.sessionDurationMinutes,
       activityRetention: account.activityRetention ?? 'week',
     });
   },
@@ -658,9 +626,6 @@ app.patch(
     }
 
     if (input.currency !== undefined) account.currency = input.currency;
-    if (input.sessionDurationMinutes !== undefined) {
-      account.sessionDurationMinutes = input.sessionDurationMinutes;
-    }
     if (input.activityRetention !== undefined) {
       account.activityRetention = input.activityRetention;
     }
@@ -673,9 +638,6 @@ app.patch(
     }
     res.json({
       currency: account.currency,
-      sessionDurationMinutes: account.sessionDurationMinutes === undefined
-        ? DEFAULT_SESSION_DURATION_MINUTES
-        : account.sessionDurationMinutes,
       activityRetention: account.activityRetention ?? 'week',
     });
   },

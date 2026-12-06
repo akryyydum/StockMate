@@ -45,12 +45,6 @@ const userSchema = new mongoose.Schema(
       default: 'PHP',
       required: true,
     },
-    sessionDurationMinutes: {
-      type: Number,
-      min: 1,
-      max: 30 * 24 * 60,
-      default: 120,
-    },
     activityRetention: {
       type: String,
       enum: ['week', 'month', 'never'],

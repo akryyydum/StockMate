@@ -103,7 +103,6 @@ export type AuthSession = {
 
 export type AccountSettings = {
   currency: CurrencyCode;
-  sessionDurationMinutes: number | null;
   activityRetention: ActivityRetention;
 };
 
