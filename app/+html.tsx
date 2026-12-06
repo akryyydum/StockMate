@@ -15,6 +15,25 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="manifest" href="/manifest.json" />
         <title>StockMate</title>
         <ScrollViewStyleReset />
+        <style>{`
+          html,
+          body,
+          #root {
+            width: 100%;
+            min-width: 100%;
+            min-height: 100%;
+            margin: 0;
+          }
+
+          #root {
+            min-height: 100vh;
+            min-height: 100dvh;
+          }
+
+          body {
+            overflow-x: hidden;
+          }
+        `}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>
