@@ -475,8 +475,8 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
               <View style={styles.mobileItemFooter}>
                 <Text style={styles.mobileUpdated}>Updated {formatUpdatedAt(item.updatedAt)}</Text>
                 <View style={styles.mobileItemActions}>
-                  <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
-                  <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
+                  <SmallButton label="+" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
+                  <SmallButton label="-" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
                   <SmallButton label="Edit" onPress={() => openEditItem(item)} />
                 </View>
               </View>
@@ -566,8 +566,8 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
               </View>
               <TableCell label={formatUpdatedAt(item.updatedAt)} width={132} />
               <View style={[styles.cell, styles.actionCell, { width: 216, flexGrow: 216 }]}>
-                <SmallButton label="+ In" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
-                <SmallButton label="− Out" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
+                <SmallButton label="+" variant="in" onPress={() => openMovement(item, 'in', setMovement, setMovementQuantity, setError)} />
+                <SmallButton label="-" variant="out" onPress={() => openMovement(item, 'out', setMovement, setMovementQuantity, setError)} />
                 <SmallButton label="Edit" onPress={() => openEditItem(item)} />
               </View>
             </View>
@@ -1207,7 +1207,11 @@ function SmallButton({
       accessibilityRole="button"
       accessibilityLabel={variant === 'in' ? 'Add stock' : variant === 'out' ? 'Remove stock' : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.smallButton, variantStyle, pressed && styles.smallButtonPressed]}
+      style={({ pressed }) => [
+        styles.smallButton,
+        variantStyle,
+        pressed && (variant ? styles.movementButtonPressed : styles.smallButtonPressed),
+      ]}
     >
       <Text style={[styles.smallButtonText, textStyle]}>{label}</Text>
     </Pressable>
@@ -1386,12 +1390,13 @@ function createStyles(palette: ThemeColors) {
   statusTextOut: { color: palette.statusOutText },
   actionCell: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   smallButton: { minHeight: 42, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.paper },
-  smallButtonIn: { borderColor: palette.burntYellow, backgroundColor: palette.yellowSoft },
-  smallButtonOut: { borderColor: palette.statusOutText, backgroundColor: palette.dangerSoft },
+  smallButtonIn: { width: 44, height: 44, paddingHorizontal: 0, borderWidth: 0, backgroundColor: '#009A00' },
+  smallButtonOut: { width: 44, height: 44, paddingHorizontal: 0, borderWidth: 0, backgroundColor: '#CC0000' },
   smallButtonPressed: { backgroundColor: palette.accentSoft, transform: [{ scale: 0.97 }] },
+  movementButtonPressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
   smallButtonText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
-  smallButtonTextIn: { color: palette.statusInText },
-  smallButtonTextOut: { color: palette.statusOutText },
+  smallButtonTextIn: { color: '#fff', fontSize: 25, lineHeight: 30, fontFamily: fontFamilies.bold },
+  smallButtonTextOut: { color: '#fff', fontSize: 25, lineHeight: 30, fontFamily: fontFamilies.bold },
   primaryButton: { minHeight: 52, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center', borderRadius: 17, borderWidth: 1, borderColor: palette.glassEdge, borderBottomWidth: 3, borderBottomColor: palette.dirtyOrange, backgroundColor: palette.pumpkinOrange, shadowColor: palette.dirtyOrange, shadowOpacity: 0.34, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   primaryButtonPressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   primaryButtonText: { color: '#fff', fontSize: 14, fontFamily: fontFamilies.semiBold },

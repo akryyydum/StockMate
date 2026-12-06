@@ -1054,7 +1054,7 @@ function createStyles(palette: ThemeColors) {
     ambientOrb: { position: 'absolute', borderRadius: 999, opacity: 0.1 },
     ambientOrbGold: { width: 400, height: 400, top: -190, left: '28%', backgroundColor: palette.burntYellow },
     ambientOrbOrange: { width: 360, height: 360, right: -210, bottom: -180, backgroundColor: palette.pumpkinOrange },
-    mobileApp: { width: '100%', minWidth: 0, flexDirection: 'column' },
+    mobileApp: { width: '100%', minWidth: 0, flexDirection: 'column', overflow: 'hidden' },
     sidebarFrame: { height: '100%', flexShrink: 0, overflow: 'hidden' },
     sidebar: {
       width: '100%',
@@ -1117,7 +1117,7 @@ function createStyles(palette: ThemeColors) {
     themeToggle: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
     themeToggleIcon: { color: palette.dirtyOrange, fontSize: 21, lineHeight: 26 },
     contentScroll: { flex: 1, minWidth: 0 },
-    content: { width: '100%', maxWidth: 1480, alignSelf: 'center', paddingHorizontal: 32, paddingTop: 15, paddingBottom: 28, gap: 20 },
+    content: { width: '100%', minWidth: 0, maxWidth: 1480, alignSelf: 'center', paddingHorizontal: 32, paddingTop: 15, paddingBottom: 28, gap: 20 },
     mobileContent: { paddingHorizontal: 18 },
     footer: { color: palette.muted, fontSize: 10, textAlign: 'center', fontFamily: fontFamilies.regular, marginTop: 2 },
     mobileBottomNav: { minWidth: 0, minHeight: 66, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 5, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 24, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 9 }, elevation: 10 },

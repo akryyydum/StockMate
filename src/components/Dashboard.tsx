@@ -215,7 +215,7 @@ export function Dashboard({ accessToken, currencyCode, userName, onLowStockChang
               <StatusRow label="Out of stock" value={summary.outOfStockItems} total={total} background={palette.statusOutBackground} color={palette.statusOutText} />
             </View>
             <View style={[styles.activityCard, isNarrow && styles.activityCardNarrow]}>
-              <View style={styles.activityHeader}>
+              <View style={[styles.activityHeader, isNarrow && styles.activityHeaderWrap]}>
                 <View>
                   <View style={styles.sectionTitle}>
                     <Activity size={16} color={palette.dirtyOrange} strokeWidth={1.9} />
@@ -599,6 +599,7 @@ function createStyles(palette: ThemeColors) {
     movementSheen: { position: 'absolute', top: 1, left: 22, right: 22, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
     activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 },
     activityHeaderNarrow: { flexDirection: 'column', alignItems: 'flex-start' },
+    activityHeaderWrap: { flexWrap: 'wrap', alignItems: 'flex-start' },
     sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     cardTitle: { color: palette.ink, fontSize: 17, letterSpacing: -0.3, fontFamily: fontFamilies.semiBold },
     cardHint: { color: palette.muted, fontSize: 12, fontFamily: fontFamilies.regular, marginTop: 4 },
