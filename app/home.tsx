@@ -352,6 +352,7 @@ export default function HomeScreen() {
               <Dashboard
                 accessToken={accessToken}
                 currencyCode={currencyCode}
+                userName={signedInUser.name}
                 onLowStockChange={handleLowStockChange}
               />
             ) : section === 'inventory' ? (

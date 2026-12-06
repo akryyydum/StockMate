@@ -40,10 +40,11 @@ import { LoadingAnimation } from './LoadingAnimation';
 type Props = {
   accessToken: string;
   currencyCode: CurrencyCode;
+  userName: string;
   onLowStockChange: (items: LowStockItem[]) => void;
 };
 
-export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props) {
+export function Dashboard({ accessToken, currencyCode, userName, onLowStockChange }: Props) {
   const { palette } = useAppTheme();
   const { width } = useWindowDimensions();
   const isNarrow = width < 600;
@@ -105,16 +106,33 @@ export function Dashboard({ accessToken, currencyCode, onLowStockChange }: Props
   const hasMovements = (data?.dailyMovements ?? []).some(
     (day) => day.incoming + day.outgoing > 0,
   );
+  const today = new Date();
+  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(today);
+  const calendarDate = new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(today);
 
   return (
     <View style={styles.page}>
-      <View style={styles.headingRow}>
+      <View style={[styles.headingRow, isNarrow && styles.headingRowNarrow]}>
         <View style={styles.headingCopy}>
-          <Text style={styles.overline}>YOUR WORKSPACE / OVERVIEW</Text>
-          <Text style={styles.title}>A clearer stock picture.</Text>
-          <Text style={styles.subtitle}>The numbers that keep your day moving, all in one place.</Text>
+          <Text style={styles.overline}>YOUR DAILY INVENTORY OVERVIEW</Text>
+          <Text
+            accessibilityLabel={`${weekday}, ${calendarDate}`}
+            style={[styles.dateTitle, isNarrow && styles.dateTitleNarrow]}
+          >
+            <Text style={[styles.dateWeekday, isNarrow && styles.dateWeekdayNarrow]}>
+              {weekday}
+            </Text>
+            {`, ${calendarDate}`}
+          </Text>
+          <Text style={styles.subtitle}>
+            Here&apos;s what your inventory looks like today, {userName}.
+          </Text>
         </View>
-        <View style={styles.headingActions}>
+        <View style={[styles.headingActions, isNarrow && styles.headingActionsNarrow]}>
           <Pressable
             accessibilityRole="button"
             disabled={loading}
@@ -529,10 +547,15 @@ function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
     page: { gap: 22 },
     headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    headingRowNarrow: { flexDirection: 'column', alignItems: 'stretch' },
     headingCopy: { flex: 1 },
     headingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    headingActionsNarrow: { justifyContent: 'flex-end' },
     overline: { color: palette.dirtyOrange, fontSize: 9, letterSpacing: 1.8, fontFamily: fontFamilies.semiBold, marginBottom: 8 },
-    title: { color: palette.ink, fontSize: 31, letterSpacing: -1.1, fontFamily: fontFamilies.bold },
+    dateTitle: { color: palette.ink, fontSize: 27, letterSpacing: -0.8, fontFamily: fontFamilies.semiBold },
+    dateTitleNarrow: { fontSize: 22, letterSpacing: -0.5 },
+    dateWeekday: { fontSize: 31, fontFamily: fontFamilies.bold },
+    dateWeekdayNarrow: { fontSize: 25 },
     subtitle: { color: palette.muted, fontSize: 13, fontFamily: fontFamilies.regular, marginTop: 7 },
     refreshButton: { minHeight: 48, minWidth: 108, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 17, borderWidth: 1, borderColor: palette.ink, backgroundColor: palette.ink, shadowColor: palette.ink, shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
     refreshContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
