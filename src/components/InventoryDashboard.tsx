@@ -140,6 +140,7 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
   const [form, setForm] = useState<ItemForm>(EMPTY_FORM);
   const [movement, setMovement] = useState<MovementForm>(null);
   const [movementQuantity, setMovementQuantity] = useState('1');
+  const inventoryModalVisible = itemModal || movement !== null;
 
   useEffect(() => {
     let active = true;
@@ -805,9 +806,10 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
           setMovement(null);
         }}
         transparent
-        visible={itemModal || Boolean(movement)}
+        visible={inventoryModalVisible}
       >
-        <View style={styles.modalBackdrop}>
+        {inventoryModalVisible ? (
+          <View style={styles.modalBackdrop}>
           <ScrollView
             contentContainerStyle={styles.modalScroll}
             keyboardShouldPersistTaps="handled"
@@ -907,7 +909,8 @@ export function InventoryDashboard({ accessToken, currencyCode, onLowStockChange
               </View>
             </View>
           </ScrollView>
-        </View>
+          </View>
+        ) : null}
       </Modal>
     </View>
   );
