@@ -45,7 +45,7 @@ function RootStack() {
 
     const visualViewport = window.visualViewport;
     const updateViewportSize = () => {
-      const width = Math.max(window.innerWidth, visualViewport?.width ?? 0);
+      const width = document.documentElement.clientWidth || window.innerWidth;
       const height = visualViewport?.height ?? window.innerHeight;
       const size = { width: `${width}px`, height: `${height}px`, minWidth: `${width}px`, minHeight: `${height}px` };
       const elements = [document.documentElement, document.body, document.getElementById('root')];

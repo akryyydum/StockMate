@@ -290,8 +290,10 @@ export default function HomeScreen() {
         !isDesktop && styles.mobileApp,
       ]}
     >
-      <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbGold]} />
-      <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbOrange]} />
+      <View pointerEvents="none" style={styles.ambientLayer}>
+        <View style={[styles.ambientOrb, styles.ambientOrbGold]} />
+        <View style={[styles.ambientOrb, styles.ambientOrbOrange]} />
+      </View>
       {isDesktop ? (
         <Animated.View style={[styles.sidebarFrame, { width: sidebarWidth }]}>
           <Sidebar
@@ -308,7 +310,7 @@ export default function HomeScreen() {
       ) : null}
 
       <View style={[styles.main, !isDesktop && styles.mobileMain]}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, !isDesktop && styles.mobileTopbar]}>
           <View>
             {isDesktop ? (
               <>
@@ -344,7 +346,7 @@ export default function HomeScreen() {
 
         <ScrollView
           style={styles.contentScroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, !isDesktop && styles.mobileContent]}
           keyboardShouldPersistTaps="handled"
         >
           <PageTransition key={section}>
@@ -1048,6 +1050,7 @@ function PrimaryButton({
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
     app: { flex: 1, width: '100%', minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', position: 'relative', backgroundColor: palette.background },
+    ambientLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
     ambientOrb: { position: 'absolute', borderRadius: 999, opacity: 0.1 },
     ambientOrbGold: { width: 400, height: 400, top: -190, left: '28%', backgroundColor: palette.burntYellow },
     ambientOrbOrange: { width: 360, height: 360, right: -210, bottom: -180, backgroundColor: palette.pumpkinOrange },
@@ -1104,19 +1107,21 @@ function createStyles(palette: ThemeColors) {
     logoutContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     logoutText: { color: palette.ink, fontSize: 11, fontFamily: fontFamilies.medium },
     main: { flex: 1, minWidth: 0, backgroundColor: palette.background },
-    mobileMain: { width: '100%', alignSelf: 'stretch' },
+    mobileMain: { width: '100%', minWidth: 0, alignSelf: 'stretch' },
     topbar: { minHeight: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 32, backgroundColor: 'transparent' },
+    mobileTopbar: { minHeight: 72, paddingHorizontal: 18 },
     topbarTitle: { color: palette.ink, fontSize: 18, letterSpacing: -0.4, fontFamily: fontFamilies.semiBold },
     topbarActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     mobileTopbarBrand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
     mobileTopbarLogo: { width: 34, height: 34, borderRadius: 10 },
     themeToggle: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
     themeToggleIcon: { color: palette.dirtyOrange, fontSize: 21, lineHeight: 26 },
-    contentScroll: { flex: 1 },
+    contentScroll: { flex: 1, minWidth: 0 },
     content: { width: '100%', maxWidth: 1480, alignSelf: 'center', paddingHorizontal: 32, paddingTop: 15, paddingBottom: 28, gap: 20 },
+    mobileContent: { paddingHorizontal: 18 },
     footer: { color: palette.muted, fontSize: 10, textAlign: 'center', fontFamily: fontFamilies.regular, marginTop: 2 },
-    mobileBottomNav: { minHeight: 66, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 5, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 24, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 9 }, elevation: 10 },
-    mobileTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 5, borderRadius: 18 },
+    mobileBottomNav: { minWidth: 0, minHeight: 66, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-around', marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 5, borderWidth: 1, borderColor: palette.glassEdge, borderRadius: 24, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 9 }, elevation: 10 },
+    mobileTab: { flex: 1, minWidth: 0, flexShrink: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 5, borderRadius: 18 },
     mobileTabSelected: { backgroundColor: palette.accentSoft },
     mobileTabLabel: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
     mobileTabLabelSelected: { color: palette.dirtyOrange, fontFamily: fontFamilies.semiBold },

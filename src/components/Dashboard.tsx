@@ -190,12 +190,12 @@ export function Dashboard({ accessToken, currencyCode, userName, onLowStockChang
                 const outgoingHeight = height - incomingHeight;
                 return (
                   <View key={day.date} style={styles.chartDay}>
-                    <Text style={styles.chartCount}>{totalForDay || ''}</Text>
+                    <Text numberOfLines={1} style={styles.chartCount}>{totalForDay || ''}</Text>
                     <View style={styles.barTrack}>
                       {outgoingHeight > 0 ? <View style={[styles.barOutgoing, { height: outgoingHeight }]} /> : null}
                       {incomingHeight > 0 ? <View style={[styles.barIncoming, { height: incomingHeight }]} /> : null}
                     </View>
-                    <Text style={styles.chartLabel}>{day.label}</Text>
+                    <Text numberOfLines={1} style={styles.chartLabel}>{day.label}</Text>
                   </View>
                 );
               })}
@@ -204,7 +204,7 @@ export function Dashboard({ accessToken, currencyCode, userName, onLowStockChang
           </View>
 
           <View style={styles.contentGrid}>
-            <View style={styles.statusCard}>
+            <View style={[styles.statusCard, isNarrow && styles.statusCardNarrow]}>
               <View style={styles.sectionTitle}>
                 <Activity size={16} color={palette.dirtyOrange} strokeWidth={1.9} />
                 <Text style={styles.cardTitle}>Inventory health</Text>
@@ -545,7 +545,7 @@ function formatTime(value: string, compact = false) {
 
 function createStyles(palette: ThemeColors) {
   return StyleSheet.create({
-    page: { gap: 22 },
+    page: { width: '100%', minWidth: 0, gap: 22 },
     headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     headingRowNarrow: { flexDirection: 'column', alignItems: 'stretch' },
     headingCopy: { flex: 1 },
@@ -587,13 +587,14 @@ function createStyles(palette: ThemeColors) {
     metricValueCompact: { fontSize: 21, letterSpacing: -0.5 },
     metricValueTiny: { fontSize: 18, letterSpacing: -0.4 },
     metricHint: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.regular, marginTop: 5 },
-    contentGrid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 15 },
-    statusCard: { flexGrow: 1, flexBasis: 280, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    contentGrid: { width: '100%', minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 15 },
+    statusCard: { flexGrow: 1, flexBasis: 280, minWidth: 0, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    statusCardNarrow: { width: '100%', flexGrow: 1, flexBasis: '100%' },
     activityCard: { flexGrow: 2, flexBasis: 460, minWidth: 0, padding: 22, borderRadius: 26, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
-    activityCardNarrow: { width: '100%', flexGrow: 1, flexBasis: '100%' },
+    activityCardNarrow: { width: '100%', minWidth: 0, flexGrow: 1, flexBasis: '100%' },
     viewAllButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surfaceSubtle },
     viewAllText: { color: palette.dirtyOrange, fontSize: 12, fontFamily: fontFamilies.semiBold },
-    movementCard: { position: 'relative', overflow: 'hidden', padding: 23, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 25, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+    movementCard: { width: '100%', minWidth: 0, position: 'relative', overflow: 'hidden', padding: 23, borderRadius: 28, borderWidth: 1, borderColor: palette.glassEdge, backgroundColor: palette.glassSurface, shadowColor: palette.ink, shadowOpacity: 0.12, shadowRadius: 25, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
     movementOrb: { position: 'absolute', top: -100, right: -30, width: 240, height: 190, borderRadius: 120, backgroundColor: palette.glassTint, transform: [{ rotate: '-22deg' }] },
     movementSheen: { position: 'absolute', top: 1, left: 22, right: 22, height: 1, borderRadius: 1, backgroundColor: palette.glassHighlight },
     activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 },
@@ -605,13 +606,13 @@ function createStyles(palette: ThemeColors) {
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     legendDot: { width: 7, height: 7, borderRadius: 4 },
     legendText: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
-    chart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 142, marginTop: 12 },
-    chartDay: { flex: 1, height: 138, justifyContent: 'flex-end', alignItems: 'center', gap: 7 },
-    chartCount: { color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
+    chart: { width: '100%', minWidth: 0, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', minHeight: 142, marginTop: 12 },
+    chartDay: { flex: 1, minWidth: 0, height: 138, justifyContent: 'flex-end', alignItems: 'center', gap: 7 },
+    chartCount: { maxWidth: '100%', color: palette.muted, fontSize: 10, fontFamily: fontFamilies.medium },
     barTrack: { width: 24, height: 102, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 12, backgroundColor: palette.paper },
     barIncoming: { width: '100%', backgroundColor: palette.burntYellow, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
     barOutgoing: { width: '100%', backgroundColor: palette.pumpkinOrange },
-    chartLabel: { color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
+    chartLabel: { maxWidth: '100%', color: palette.muted, fontSize: 11, fontFamily: fontFamilies.medium },
     chartEmpty: { color: palette.muted, fontSize: 11, textAlign: 'center', fontFamily: fontFamilies.regular },
     statusRow: { marginTop: 20 },
     statusLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
