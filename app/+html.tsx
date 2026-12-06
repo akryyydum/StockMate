@@ -30,9 +30,6 @@ export default function Root({ children }: PropsWithChildren) {
             min-height: 100dvh;
           }
 
-          body {
-            overflow-x: hidden;
-          }
         `}</style>
         {headNodes}
       </head>

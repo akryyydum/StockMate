@@ -44,7 +44,7 @@ export default function HomeScreen() {
   const { user, accessToken, updateCredentials, logout } = useAuth();
   const { palette, mode, toggleMode } = useAppTheme();
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const isDesktop = width >= 980 || (Platform.OS === 'android' && width >= 768);
   const [sidebarWidth] = useState(() => new Animated.Value(248));
   const [mobileMenuProgress] = useState(() => new Animated.Value(0));
@@ -288,7 +288,6 @@ export default function HomeScreen() {
       style={[
         styles.app,
         !isDesktop && styles.mobileApp,
-        Platform.OS === 'web' ? { width, minHeight: height } : null,
       ]}
     >
       <View pointerEvents="none" style={[styles.ambientOrb, styles.ambientOrbGold]} />
